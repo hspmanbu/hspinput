@@ -123,15 +123,6 @@ impl App for ClipboardApp {
                     self.name_edit = TextEdit::new(self.shown_name());
                 }
             }
-            Message::OpenSettingsSync => {
-                if let Ok(exe) = std::env::current_exe() {
-                    let settings_exe = exe.with_file_name("hspinput-settings.exe");
-                    let _ = std::process::Command::new(settings_exe)
-                        .args(["--page", "sync"])
-                        .spawn();
-                }
-                self.dismiss();
-            }
             Message::CloseDevices => self.close_devices(),
             Message::NameChange(edit) => {
                 if let Some(copied) = self.name_edit.apply(&edit) {
