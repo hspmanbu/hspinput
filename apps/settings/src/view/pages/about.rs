@@ -186,14 +186,7 @@ fn header(ui: &mut Ui<Message>, page: &Page) -> Result<NodeId, RenderError> {
         Visual::Group,
         &brand,
     )?;
-    let links = actions(
-        ui,
-        page,
-        &[
-            (tr("about.website"), Action::OpenWebsite),
-            ("GitHub", Action::OpenRepository),
-        ],
-    )?;
+    let links = actions(ui, page, &[("GitHub", Action::OpenRepository)])?;
     ui.scene().node(
         Style {
             flex_direction: FlexDirection::Row,

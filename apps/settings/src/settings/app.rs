@@ -426,7 +426,20 @@ impl App for Settings {
                 if section == "general" && key == "theme" {
                     self.migrate_legacy_font();
                 }
+                let auto_enable_clip = section == "clipboard"
+                    && key == "sync_enabled"
+                    && value.as_bool() == Some(true)
+                    && !self.config.clipboard.enabled;
+                if auto_enable_clip {
+                    self.write("clipboard", "enabled", true);
+                }
                 self.write(section, key, value);
+                if auto_enable_clip {
+                    self.notice = Some((
+                        "sync-lan",
+                        "已自动启用剪贴板以支持局域网同步".to_owned(),
+                    ));
+                }
                 if section == "general" && key == "learning_language" {
                     self.sync_translation_branch();
                 }

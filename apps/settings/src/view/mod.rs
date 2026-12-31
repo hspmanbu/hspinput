@@ -103,6 +103,55 @@ pub fn view(
     } else {
         (FlexDirection::Row, vec![sidebar, content])
     };
+    if let Some(("sync-lan", msg)) = &settings.notice {
+        let toast_text = ui.scene().node(
+            Style::default(),
+            Visual::Text {
+                text: msg.clone(),
+                style: page.theme.text(13.0, 500, bamboo_slip::Color::rgb(0xFF, 0xFF, 0xFF)),
+            },
+            &[],
+        )?;
+        let pill = ui.scene().node(
+            Style {
+                padding: bamboo_slip::taffy::Rect {
+                    left: bamboo_slip::taffy::LengthPercentage::length(page.px(16.0)),
+                    right: bamboo_slip::taffy::LengthPercentage::length(page.px(16.0)),
+                    top: bamboo_slip::taffy::LengthPercentage::length(page.px(9.0)),
+                    bottom: bamboo_slip::taffy::LengthPercentage::length(page.px(9.0)),
+                },
+                ..Style::default()
+            },
+            Visual::Box(bamboo_slip::BoxPaint {
+                fill: Some(bamboo_slip::Fill::Solid(bamboo_slip::Color::rgba(
+                    0x0F, 0x76, 0x6E, 238,
+                ))),
+                border: Some((
+                    page.px(1.0),
+                    bamboo_slip::Color::rgba(0x99, 0xF6, 0xE4, 140),
+                )),
+                radius: page.px(18.0),
+            }),
+            &[toast_text],
+        )?;
+        let holder = ui.scene().node(
+            Style {
+                position: bamboo_slip::taffy::Position::Absolute,
+                inset: bamboo_slip::taffy::Rect {
+                    left: LengthPercentageAuto::length(0.0),
+                    right: LengthPercentageAuto::length(0.0),
+                    top: LengthPercentageAuto::auto(),
+                    bottom: LengthPercentageAuto::length(page.px(24.0)),
+                },
+                justify_content: bamboo_slip::taffy::JustifyContent::CENTER,
+                align_items: bamboo_slip::taffy::AlignItems::CENTER,
+                ..Style::default()
+            },
+            Visual::Group,
+            &[pill],
+        )?;
+        ui.overlay(holder);
+    }
     if let Some(popup) = settings.menu
         && let Some(menu) = parts::menus::menu(ui, &page, popup, (width as f32, height as f32))?
     {

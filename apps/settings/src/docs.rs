@@ -418,6 +418,7 @@ pub fn inline_link(page: PageId, title: &str) -> Option<String> {
 }
 
 /// `page` 页的帮助入口打开的文档。
+#[allow(dead_code)]
 pub fn page_link(page: PageId) -> Option<String> {
     PAGES
         .iter()

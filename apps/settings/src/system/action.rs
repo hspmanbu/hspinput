@@ -6,8 +6,6 @@ use std::process::Command;
 use crate::i18n::{tr, tr_args};
 use crate::system::{paths, system_info};
 
-pub const WEBSITE_URL: &str = "https://github.com/hspmanbu/hspinput";
-
 pub const REPOSITORY_URL: &str = "https://github.com/hspmanbu/hspinput";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +20,6 @@ pub enum Action {
     ClearInputLog,
     /// 清空剪贴板历史，同样点两下。
     ClearClipboard,
-    OpenWebsite,
     OpenRepository,
     /// 官网的下载页。
     OpenDownload,
@@ -36,7 +33,7 @@ impl Action {
             Self::ClearInputLog => "input-log",
             Self::ClearClipboard => "clipboard-clear",
             Self::OpenConfig | Self::OpenDataDir => "config",
-            Self::OpenWebsite | Self::OpenRepository => "links",
+            Self::OpenRepository => "links",
             Self::OpenDownload => "update",
         }
     }
@@ -57,7 +54,6 @@ impl Action {
             Self::ClearClipboard => {
                 clear_clipboard().map(|()| tr("action.clipboard_cleared").to_owned())
             }
-            Self::OpenWebsite => open(WEBSITE_URL).map(|()| String::new()),
             Self::OpenRepository => open(REPOSITORY_URL).map(|()| String::new()),
             Self::OpenDownload => open(qingjian_update::DOWNLOAD_URL).map(|()| String::new()),
         };

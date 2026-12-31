@@ -136,7 +136,7 @@ const ROWS: [(PageId, &str, &str); 116] = [
         "experimental.clipboard_enabled",
         "pages",
     ),
-    (PageId::Experimental, "experimental.clipboard_sync", "sync"),
+    (PageId::Sync, "experimental.clipboard_sync", "sync"),
     (
         PageId::Experimental,
         "experimental.clipboard_history",

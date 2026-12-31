@@ -166,36 +166,7 @@ fn clipboard(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
         config.paused,
         !on,
     )?;
-    let sync = toggle_info(
-        ui,
-        page,
-        tr("experimental.clipboard_sync"),
-        Some(tr("experimental.clipboard_sync_info")),
-        ("clipboard", "sync_enabled"),
-        config.sync_enabled,
-        !on,
-    )?;
-    let neon = toggle_info(
-        ui,
-        page,
-        tr("experimental.clipboard_neon"),
-        Some(tr("experimental.clipboard_neon_info")),
-        ("clipboard", "sync_neon"),
-        config.sync_neon,
-        !on || !config.sync_enabled,
-    )?;
-    let mut rows = vec![enabled, hotkey, edge, limit, paused, sync, neon];
-    let manage_devices = Button::new(tr("sync.manage_devices")).build(
-        ui,
-        theme,
-        "clipboard-manage-devices",
-        Message::Page(crate::page_id::PageId::Sync),
-    )?;
-    rows.push(
-        SettingRow::new(tr("sync.section_lan"))
-            .control(manage_devices)
-            .build(ui, theme)?,
-    );
+    let mut rows = vec![enabled, hotkey, edge, limit, paused];
     // 总开关关着也能清：关掉之后想把留下的历史删了，是最常见的情况
     let armed = page.settings.armed == Some(Action::ClearClipboard);
     let mut clear = Button::new(if armed {

@@ -132,14 +132,22 @@ impl<M> Interaction<M> {
         self.window_maximized = maximized;
     }
 
-    /// 按画序返回所有可交互元素的矩形与自绘标题栏区域，供 Windows `WM_NCHITTEST` 从上往下命中。
+    /// 按画序返回所有可交互元素的裁剪后矩形与自绘标题栏区域，供 Windows `WM_NCHITTEST` 从上往下命中。
+    ///
+    /// 必须先与上级滚动裁剪区（`located.clip`）求交集：滚到可视区之外的内容不能覆盖标题栏的拖动区与最小化/最大化/关闭按钮。
     #[cfg(all(feature = "host", target_os = "windows"))]
     pub(crate) fn window_regions(&self) -> Vec<WindowHit> {
         self.elements
             .iter()
-            .map(|element| WindowHit {
-                rect: element.rect(),
-                region: element.interact.window_region,
+            .filter_map(|element| {
+                let rect = match element.located.clip {
+                    Some(clip) => crate::scene::intersect(element.rect(), clip),
+                    None => element.rect(),
+                };
+                (rect.2 > 0.0 && rect.3 > 0.0).then_some(WindowHit {
+                    rect,
+                    region: element.interact.window_region,
+                })
             })
             .collect()
     }

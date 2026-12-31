@@ -1,4 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 16 992 992">
-  <rect x="16" y="16" width="992" height="992" rx="220" fill="#336F33"/>
-  <g transform="translate(512 512) scale(0.92) translate(-506 -531)"><path d="M512 214V470" fill="none" stroke="#FFFFFF" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M408 300H616" fill="none" stroke="#FFFFFF" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/><path d="M366 384H658" fill="none" stroke="#FFFFFF" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/><path d="M382 556V736Q382 802 322 818" fill="none" stroke="#FFFFFF" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M382 556H642V772Q642 812 596 812" fill="none" stroke="#FFFFFF" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M382 640H642" fill="none" stroke="#FFFFFF" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><path d="M382 724H642" fill="none" stroke="#FFFFFF" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><path d="M262.0 440.9L578.9 444.4C654.6 444.4 715.8 428.1 778.1 387.3C790.9 381.5 797.9 393.1 788.6 404.8C753.6 452.5 710.0 507.3 631.3 506.1C584.8 504.9 549.8 499.1 514.9 499.1L262.0 499.1Z" fill="#A9D98B"/><path d="M232.9 471.2a31.4 31.4 0 1 0 62.9 0a31.4 31.4 0 1 0 -62.9 0Z" fill="#A9D98B"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B5E58"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22B5A6"/>
+      <stop offset="100%" stop-color="#118378"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect x="144" y="168" width="736" height="728" rx="168" fill="#063F3B"/>
+  <rect x="144" y="128" width="736" height="712" rx="168" fill="url(#cap)"/>
+  <rect x="149" y="133" width="726" height="702" rx="163" fill="none" stroke="url(#rim)" stroke-width="10"/>
+  <rect x="356" y="432" width="312" height="104" rx="16" fill="#99F6E4"/>
+  <rect x="304" y="272" width="112" height="424" rx="52" fill="#FFFFFF"/>
+  <rect x="608" y="272" width="112" height="424" rx="52" fill="#FFFFFF"/>
 </svg>

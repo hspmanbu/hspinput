@@ -142,7 +142,7 @@ fn icons() -> &'static [Arc<SvgImage>] {
             include_bytes!("../../../assets/nav/stats.svg"),
             include_bytes!("../../../assets/nav/vocabulary.svg"),
             include_bytes!("../../../assets/nav/advanced.svg"),
-            include_bytes!("../../../assets/nav/cloud.svg"),
+            include_bytes!("../../../assets/nav/sync.svg"),
             include_bytes!("../../../assets/nav/experimental.svg"),
         ];
         sources

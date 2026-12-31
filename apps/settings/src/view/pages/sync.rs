@@ -9,6 +9,7 @@ use crate::i18n::tr;
 use crate::jobs::webdav_sync;
 use crate::message::{FieldId, Message};
 use crate::view::Page;
+use crate::view::parts::actions::with_notice;
 use crate::view::parts::controls::{choice, switch, toggle_info};
 use qingjian_download::webdav::is_non_lan_http;
 use qingjian_platform::WEBDAV_INTERVAL_MINUTES;
@@ -28,10 +29,14 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         "sync-lan-enabled",
         Message::set("clipboard", "sync_enabled", !clip.sync_enabled),
     )?;
-    let lan_row = SettingRow::new(tr("experimental.clipboard_sync"))
-        .info(tr("experimental.clipboard_sync_info"))
-        .control(sync_toggle)
-        .build(ui, theme)?;
+    let lan_row = with_notice(
+        ui,
+        page,
+        SettingRow::new(tr("experimental.clipboard_sync"))
+            .info(tr("experimental.clipboard_sync_info"))
+            .control(sync_toggle),
+        "sync-lan",
+    )?;
     let neon_row = toggle_info(
         ui,
         page,
