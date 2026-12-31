@@ -241,6 +241,42 @@ impl App for ClipboardApp {
         self.ctl_rx = Some(ctl_rx);
     }
 
+    fn wake(&mut self) -> bool {
+        let Some(signals) = self.signals.take() else {
+            return self.drain_ctl();
+        };
+        let mut changed = false;
+        while let Ok(signal) = signals.try_recv() {
+            self.handle(signal);
+            changed = true;
+        }
+        self.signals = Some(signals);
+        changed |= self.drain_ctl();
+        changed
+    }
+
+    fn spotlight(&self) -> Option<Key> {
+        let item = self.items.get(self.selected)?;
+        Some(Key::ROOT.child(view::row_key(item)))
+    }
+
+    /// 点到别处就收起。
+    fn set_active(&mut self, active: bool) {
+        if !active && self.visible {
+            self.hide();
+        }
+    }
+
+    fn take_window_command(&mut self) -> Option<WindowCommand> {
+        self.command.take()
+    }
+
+    fn set_system_dark(&mut self, dark: bool) {
+        self.dark = self.forced_dark.unwrap_or(dark);
+    }
+}
+
+impl ClipboardApp {
     fn ctl_snapshot(&self) -> crate::ipc_ctl::CtlSnapshot {
         use qingjian_clipboard_sync::PeerStatus;
         let service = self.link.service();
@@ -334,39 +370,5 @@ impl App for ClipboardApp {
             bridge.publish(self.ctl_snapshot());
         }
         changed
-    }
-
-    fn wake(&mut self) -> bool {
-        let Some(signals) = self.signals.take() else {
-            return self.drain_ctl();
-        };
-        let mut changed = false;
-        while let Ok(signal) = signals.try_recv() {
-            self.handle(signal);
-            changed = true;
-        }
-        self.signals = Some(signals);
-        changed |= self.drain_ctl();
-        changed
-    }
-
-    fn spotlight(&self) -> Option<Key> {
-        let item = self.items.get(self.selected)?;
-        Some(Key::ROOT.child(view::row_key(item)))
-    }
-
-    /// 点到别处就收起。
-    fn set_active(&mut self, active: bool) {
-        if !active && self.visible {
-            self.hide();
-        }
-    }
-
-    fn take_window_command(&mut self) -> Option<WindowCommand> {
-        self.command.take()
-    }
-
-    fn set_system_dark(&mut self, dark: bool) {
-        self.dark = self.forced_dark.unwrap_or(dark);
     }
 }

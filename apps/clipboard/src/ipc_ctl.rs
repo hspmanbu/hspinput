@@ -190,7 +190,8 @@ fn serve_loop(bridge: CtlBridge, waker: bamboo_slip::Waker) {
                     let _ = file_mut.flush();
                 }
             }
-            let raw = std::os::windows::io::IntoRawHandle::into_raw_handle(reader.into_inner());
+            drop(reader);
+            let raw = std::os::windows::io::IntoRawHandle::into_raw_handle(file);
             let h = windows::Win32::Foundation::HANDLE(raw);
             let _ = unsafe { DisconnectNamedPipe(h) };
             let _ = unsafe { CloseHandle(h) };
