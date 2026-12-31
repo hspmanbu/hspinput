@@ -74,9 +74,9 @@ if (-not $SkipBuild) {
             if (git status --porcelain 2>$null) { $build = "$build+" }
             $env:QINGJIAN_BUILD = "$build · $(Get-Date -Format yyyy-MM-dd)"
         }
-        cargo build --release --locked -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings -p qingjian-clipboard-app -p qingjian-windows-settings
+        cargo build --release -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings -p qingjian-clipboard-app -p qingjian-windows-settings
         if ($LASTEXITCODE -ne 0) { throw "cargo build 失败（退出码 $LASTEXITCODE）" }
-        cargo build --release --locked -p qingjian-windows-tsf --target i686-pc-windows-msvc
+        cargo build --release -p qingjian-windows-tsf --target i686-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw "32 位 DLL cargo build 失败（退出码 $LASTEXITCODE）" }
     } finally { Pop-Location }
 }

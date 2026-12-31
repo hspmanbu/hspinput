@@ -4,6 +4,7 @@ import android.view.View
 import app.qingjian.inputmethod.R
 import app.qingjian.inputmethod.core.Native
 import app.qingjian.inputmethod.settings.widget.Notice
+import app.qingjian.inputmethod.voice.OfflineVoiceModel
 import app.qingjian.inputmethod.voice.VoiceConfig
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -20,6 +21,7 @@ class VoiceSettingsActivity : PageActivity() {
         val config = VoiceConfig.load(this)
         val providers = listOf(
             VoiceConfig.PROVIDER_NONE to getString(R.string.voice_provider_none),
+            VoiceConfig.PROVIDER_OFFLINE to getString(R.string.voice_provider_offline),
             VoiceConfig.PROVIDER_VOLCENGINE to getString(R.string.voice_provider_volcengine),
         )
         val provider = providers.indexOfFirst { it.first == config.provider }.coerceAtLeast(0)
@@ -29,10 +31,68 @@ class VoiceSettingsActivity : PageActivity() {
                 rebuild()
             },
         )
+        val offline = config.provider == VoiceConfig.PROVIDER_OFFLINE
         val volcengine = config.provider == VoiceConfig.PROVIDER_VOLCENGINE
+        if (offline) rows += offlineRows(config)
         if (volcengine) rows += volcengineRows(config)
         return listOf(
-            ui.group(null, rows,getString(if (volcengine) R.string.voice_note else R.string.voice_none_note)),
+            ui.group(
+                null,
+                rows,
+                getString(
+                    when {
+                        offline -> R.string.voice_offline_note
+                        volcengine -> R.string.voice_note
+                        else -> R.string.voice_none_note
+                    },
+                ),
+            ),
+        )
+    }
+
+    private var downloadStatus: String? = null
+
+    private fun offlineRows(config: VoiceConfig): List<View> {
+        val installed = OfflineVoiceModel.isInstalled(this)
+        val status = downloadStatus ?: if (installed) {
+            "已下载（${OfflineVoiceModel.installedSizeText(this)}）· 空闲 60 秒自动释放内存"
+        } else {
+            "未下载 SenseVoiceSmall (int8) + Silero VAD"
+        }
+        return listOf(
+            ui.input(R.string.voice_model_repo, config.modelRepoUrl, config.modelRepoUrl, secret = false) {
+                if (it.isNotEmpty()) VoiceConfig.set(this, VoiceConfig.KEY_MODEL_REPO, it.trim())
+                rebuild()
+            },
+            ui.row("离线模型状态", status),
+            ui.pills(
+                listOfNotNull(
+                    if (OfflineVoiceModel.downloading) "下载中…" else if (installed) "重新下载" else "下载模型",
+                    "删除模型".takeIf { installed },
+                ),
+                listOf(!OfflineVoiceModel.downloading, true),
+            ) { idx ->
+                if (idx == 0) {
+                    downloadStatus = "准备下载…"
+                    rebuild()
+                    OfflineVoiceModel.download(
+                        this,
+                        config.modelRepoUrl,
+                        onProgress = { msg -> runOnUiThread { downloadStatus = msg; rebuild() } },
+                        onDone = { ok, msg ->
+                            runOnUiThread {
+                                downloadStatus = null
+                                Notice.show(this, ui, msg, if (ok) Notice.Kind.OK else Notice.Kind.FAIL)
+                                rebuild()
+                            }
+                        },
+                    )
+                } else {
+                    OfflineVoiceModel.delete(this)
+                    Notice.show(this, ui, "已删除离线语音模型", Notice.Kind.OK)
+                    rebuild()
+                }
+            },
         )
     }
 

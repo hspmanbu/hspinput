@@ -118,7 +118,7 @@ val cargoNdk by tasks.registering(Exec::class) {
         *androidAbis.flatMap { listOf("-t", it) }.toTypedArray(),
         "--platform", "26",
         "-o", nativeLibs.get().asFile.absolutePath,
-        "build", "-p", "qingjian-android", "--release", "--locked",
+        "build", "-p", "qingjian-android", "--release",
     )
     // 增量交给 cargo 判断，这里每次都跑
     outputs.upToDateWhen { false }

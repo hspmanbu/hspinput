@@ -14,6 +14,7 @@ mod painter;
 mod panel;
 mod status;
 mod taskbar_icon;
+mod voice;
 mod window_class;
 
 use std::cell::RefCell;
@@ -174,8 +175,7 @@ impl StatusSink for UiHandle {
     }
 
     fn toggle_voice(&self) {
-        // Phase 5 会接入 sherpa-onnx 离线语音识别窗口
-        tracing::info!("voice toggle requested from status bar");
+        voice::toggle();
     }
 
     fn note_cat_key(&self, key: Option<char>, private: bool) {

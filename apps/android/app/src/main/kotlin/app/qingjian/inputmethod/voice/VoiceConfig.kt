@@ -8,9 +8,18 @@ import org.json.JSONObject
  * 「语音识别」设置页的配置，与云端大模型（翻译、联想）那份分开存（`voice` 那份 prefs）：识别服务、计费方式、密钥。
  * 密钥与云端那份一样经 [SecretStore] 加密，只存密文；[toJson] 是交给 Rust 的那份（含解好的密钥），只在调 JNI 时临时拼。
  */
-class VoiceConfig(val provider: String, val resourceId: String, private val apiKey: String?) {
-    /** 选了服务且填了密钥才算配好。 */
-    val ready get() = provider == PROVIDER_VOLCENGINE && !apiKey.isNullOrBlank()
+class VoiceConfig(
+    val provider: String,
+    val resourceId: String,
+    private val apiKey: String?,
+    val modelRepoUrl: String = DEFAULT_MODEL_REPO,
+) {
+    /** 选了服务且填了密钥（或离线模型已就绪）才算配好。 */
+    val ready get() = when (provider) {
+        PROVIDER_VOLCENGINE -> !apiKey.isNullOrBlank()
+        PROVIDER_OFFLINE -> true
+        else -> false
+    }
 
     /** 设置页显示用：只露末尾 4 位。 */
     val keyHint: String? get() = apiKey?.takeIf { it.length > 4 }?.let { "····${it.takeLast(4)}" }
@@ -24,6 +33,10 @@ class VoiceConfig(val provider: String, val resourceId: String, private val apiK
     companion object {
         const val PROVIDER_NONE = "none"
         const val PROVIDER_VOLCENGINE = "volcengine"
+        const val PROVIDER_OFFLINE = "offline"
+
+        /** 默认离线语音模型仓库根地址，支持用户改为自建加速仓库。 */
+        const val DEFAULT_MODEL_REPO = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
 
         /** 豆包流式语音识别模型 2.0 的两种计费方式（与 Rust 侧 `VolcengineConfig` 的常数一致）。 */
         const val RESOURCE_HOURLY = "volc.seedasr.sauc.duration"
@@ -31,6 +44,7 @@ class VoiceConfig(val provider: String, val resourceId: String, private val apiK
 
         const val KEY_PROVIDER = "provider"
         const val KEY_RESOURCE = "resource_id"
+        const val KEY_MODEL_REPO = "model_repo_url"
         private const val KEY_CIPHER = "api_key_cipher"
 
         fun load(context: Context): VoiceConfig {
@@ -39,6 +53,7 @@ class VoiceConfig(val provider: String, val resourceId: String, private val apiK
                 prefs.getString(KEY_PROVIDER, null) ?: PROVIDER_NONE,
                 prefs.getString(KEY_RESOURCE, null) ?: RESOURCE_HOURLY,
                 prefs.getString(KEY_CIPHER, null)?.let(SecretStore::open),
+                prefs.getString(KEY_MODEL_REPO, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_REPO,
             )
         }
 

@@ -483,6 +483,9 @@
     <string name="webdav_password">WebDAV 密码</string>
     <string name="webdav_sync_password">独立同步密码</string>
     <string name="webdav_interval">定时间隔</string>
+    <string name="voice_provider_offline">离线识别（SenseVoiceSmall int8 + Silero VAD）</string>
+    <string name="voice_offline_note">完全在本机离线识别，打开时懒加载、空闲 60 秒自动释放内存。可填自建镜像仓库加速下载 model.int8.onnx、tokens.txt 与 silero_vad.onnx。</string>
+    <string name="voice_model_repo">离线模型仓库地址</string>
     <string name="export_short_note">学过的词、生词本、统计和常用语打包成一个 zip，不含剪贴板和导入的词库</string>
     <string name="logs_export_short_note">日志、设置和机型信息打包成一个文件，反馈问题时附上；不含密钥</string>
     <string name="key_cleared">已清除密钥</string>

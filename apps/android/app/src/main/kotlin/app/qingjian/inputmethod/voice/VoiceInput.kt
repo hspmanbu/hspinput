@@ -48,10 +48,14 @@ class VoiceInput(private val context: Context, private val engine: Engine, priva
 
     val active: Boolean get() = recognizer != null
 
-    /** 「语音识别」配好了就用 Rust 侧的识别方，否则是 [UnavailableRecognizer]。 */
-    private fun pick(): VoiceRecognizer = when {
-        engine.voiceAvailable -> EngineRecognizer(engine)
-        else -> UnavailableRecognizer
+    /** 「语音识别」配好了就用离线 SenseVoice 或 Rust 侧识别方，否则是 [UnavailableRecognizer]。 */
+    private fun pick(): VoiceRecognizer {
+        val cfg = VoiceConfig.load(context)
+        return when {
+            cfg.provider == VoiceConfig.PROVIDER_OFFLINE -> SherpaRecognizer(context)
+            engine.voiceAvailable -> EngineRecognizer(engine)
+            else -> UnavailableRecognizer
+        }
     }
 
     /** 开始说话；[holding] 是按着空格说。返回开没开起来：不能用、要先申请权限都是 false。 */

@@ -130,7 +130,20 @@ class AboutActivity : PageActivity() {
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
             )
             addView(ui.text(getString(R.string.about_download), 14f, ui.colors.brand, bold = true))
-            setOnClickListener { AppUpdate.openUrl(this@AboutActivity, found.url) }
+            setOnClickListener {
+                if (found.url.endsWith(".apk", ignoreCase = true)) {
+                    notice = "正在下载安装包…"
+                    rebuild()
+                    app.qingjian.inputmethod.core.store.ApkUpdater.downloadAndInstall(
+                        this@AboutActivity,
+                        found.url,
+                        onProgress = { pct -> runOnUiThread { notice = "下载更新 $pct%"; rebuild() } },
+                        onDone = { _, msg -> runOnUiThread { notice = msg; rebuild() } },
+                    )
+                } else {
+                    AppUpdate.openUrl(this@AboutActivity, found.url)
+                }
+            }
         }
     }
 

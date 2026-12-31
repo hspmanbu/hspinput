@@ -29,10 +29,10 @@ class ClipboardImageProvider : ContentProvider() {
     private fun file(uri: Uri): File {
         val segments = uri.pathSegments
         val name = uri.lastPathSegment ?: throw FileNotFoundException("没有文件名")
-        val dir = if (segments.size >= 2 && segments[0] == "downloads") {
-            ClipboardFileSaver.targetDir()
-        } else {
-            imageDir(requireNotNull(context))
+        val dir = when {
+            segments.size >= 2 && segments[0] == "downloads" -> ClipboardFileSaver.targetDir()
+            segments.size >= 2 && segments[0] == "updates" -> File(requireNotNull(context).cacheDir, "updates")
+            else -> imageDir(requireNotNull(context))
         }
         val file = File(dir, name)
         // 只认对应目录里的文件名，挡住 ../ 一类
@@ -75,6 +75,9 @@ class ClipboardImageProvider : ContentProvider() {
 
         /** 已保存至 `/Download/hspinput` 的文件对应的 content:// 地址。 */
         fun downloadUriOf(fileName: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("downloads").appendPath(fileName).build()
+
+        /** 应用内更新 APK 对应的 content:// 地址。 */
+        fun updateUriOf(fileName: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("updates").appendPath(fileName).build()
 
         fun mimeOf(name: String): String = when (name.substringAfterLast('.').lowercase()) {
             "jpg", "jpeg" -> "image/jpeg"
