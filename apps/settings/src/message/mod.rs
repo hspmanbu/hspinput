@@ -91,6 +91,10 @@ pub enum Message {
     RequestClearLearned,
     ConfirmClearLearned,
     CancelClearLearned,
+    /// 按词库读音核对用户词并标出错读音条目。
+    CheckUserWords,
+    /// 清理核对出的错读音用户词（可撤销）。
+    PurgeUserWords,
     /// 屏蔽词表格事件与行内编辑。
     BlockedTable(TableEvent),
     AddBlockedInline,

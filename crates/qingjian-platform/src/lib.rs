@@ -37,7 +37,7 @@ pub use config::{
     DEFAULT_PAGE_SIZE, DEFAULT_THEME, DictionariesConfig, EmojiCount, FontSize, FontSlot,
     GeneralConfig, HighlightKeys, KeyCombo, KeyHintMode, LEARNING_LANGUAGE_OFF, LayoutMode,
     LocalModel, LocalModelConfig, LogLevel, MAX_PAGE_SIZE, ModelFilesStamp, Modifiers, NumpadDigit,
-    PAGE_KEY_OPTIONS, PageKeys, PreeditMode, QuickSelectKeys, Scheme, ShiftLetter, ShortcutConfig,
+    QuickSelectKeys, Scheme, ShiftLetter, ShortcutConfig, StatusBarConfig, StatusBarStyle,
     SwitchKey, SwitchKeys, ThirdInputMethod, UI_LANGUAGE_DEFAULT, UI_LANGUAGE_SYSTEM,
     UpdateChannel, UpdateConfig, ZhiyiTier, blocked_words_path, chinese_gloss_path,
     clear_chinese_glossary, export_phrases, export_phrases_tsv, export_settings,

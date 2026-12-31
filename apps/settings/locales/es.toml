@@ -156,6 +156,10 @@ save = "Guardar"
 undo = "Deshacer"
 
 [language]
+status_bar_style = "Style"
+status_bar_classic = "Classic"
+status_bar_cat = "Typing Cat"
+status_bar_cat_size = "Cat size"
 english_mode = "Modo inglés"
 english_mode_info = "Si está desactivado, solo se escribe en chino"
 default_english = "Empezar en modo inglés"
@@ -348,6 +352,10 @@ codes_info = "Filtra los candidatos por trazos o forma"
 code_count = "{n}"
 
 [learned]
+check_user_words = "Check readings"
+check_clean = "No misread user words found"
+check_found = "Found {n} misread user words"
+purge_misread = "Purge misread ({n})"
 info = "Al eliminar se recupera el orden original; las palabras de los diccionarios se pueden seguir escribiendo."
 info_cloud = "Sugerencias de la nube que eliminaste de los candidatos. Al borrar el registro pueden volver a aparecer."
 turn_on = "Activa «Candidatos → Aprender hábitos de escritura» para seguir registrando."

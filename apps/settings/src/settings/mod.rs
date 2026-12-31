@@ -15,6 +15,7 @@ mod search;
 mod shortcuts;
 pub mod themes;
 mod transfer;
+mod user_words_check;
 mod vocabulary;
 
 #[cfg(test)]
@@ -196,6 +197,12 @@ pub struct Settings {
 
     /// 待二次确认全部清空输入习惯弹窗是否打开。
     pub learned_clear_confirm: bool,
+
+    /// 按读音核对出的错读音用户词下标。
+    pub misread_indices: Vec<usize>,
+
+    /// 是否已完成过一次错读音核对（用于决定是否展示清理提示）。
+    pub misread_checked: bool,
 
     /// 与 `config.blocked_words` 一一对应的稳定行 id。
     pub blocked_ids: Vec<u64>,
@@ -386,6 +393,8 @@ impl Settings {
             learned_filter: None,
             learned_delete_confirm: None,
             learned_clear_confirm: false,
+            misread_indices: Vec::new(),
+            misread_checked: false,
             blocked_ids,
             blocked_table: TableState::default(),
             blocked_undo: UndoStack::new(),

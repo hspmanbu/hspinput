@@ -13,11 +13,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HTCLIENT,
-    HTTRANSPARENT, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, SW_HIDE, SW_SHOWNA, ShowWindow,
-    WHEEL_DELTA, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCHITTEST, WNDCLASSEXW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CS_DBLCLKS, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos,
+    HC_ACTION, HHOOK, HTCLIENT, HTTRANSPARENT, IDC_ARROW, LoadCursorW, MA_NOACTIVATE,
+    MSLLHOOKSTRUCT, PostMessageW, SW_HIDE, SW_SHOWNA, SetWindowsHookExW, ShowWindow,
+    UnhookWindowsHookEx, WH_MOUSE_LL, WHEEL_DELTA, WM_APP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_NCHITTEST, WM_RBUTTONDOWN, WM_XBUTTONDOWN, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, Result, w};
 
@@ -34,6 +36,10 @@ use crate::dispatch::{PanelFrame, PanelMouse};
 const CLASS_NAME: PCWSTR = w!("HspinputSymbolPanel");
 static CLASS: WindowClass = WindowClass::new();
 
+/// 低级鼠标钩子发现面板外按下时投递给面板窗口的关闭消息。
+/// 不能用 `WM_APP`（UI 线程 `WM_WAKE`）或 `WM_APP + 1`（候选右键菜单）。
+const WM_DISMISS_OUTSIDE: u32 = WM_APP + 2;
+
 const HINT: &str = "Tab 换组 · [ ] 换类 · 双击或空格上屏";
 
 const TRANSLATE_HINT: &str = "Tab 换组 · [ ] 换语言 · 回车上屏";
@@ -43,11 +49,15 @@ pub type PanelEvents = Box<dyn Fn(PanelMouse) + Send>;
 
 /// 窗口过程要读的：上一帧的点击区域、内容区左上角的屏幕坐标与宽高、回调、没凑够一行的滚轮量、拖选到的位置。
 struct Shared {
+    hwnd: HWND,
+
     hits: RefCell<Vec<HitRegion>>,
 
     origin: Cell<(i32, i32)>,
 
     size: Cell<(i32, i32)>,
+
+    visible: Cell<bool>,
 
     wheel: Cell<i32>,
 
@@ -55,6 +65,17 @@ struct Shared {
     drag: Cell<Option<usize>>,
 
     events: PanelEvents,
+}
+
+impl Shared {
+    fn covers(&self, pt: POINT) -> bool {
+        if !self.visible.get() {
+            return false;
+        }
+        let (x, y) = to_content(self, pt.x, pt.y);
+        let (width, height) = self.size.get();
+        x >= 0.0 && y >= 0.0 && x < width as f32 && y < height as f32
+    }
 }
 
 thread_local! {
@@ -74,6 +95,9 @@ pub(super) struct PanelWindow {
     shared: Rc<Shared>,
 
     visible: Cell<bool>,
+
+    /// 面板显示期间挂的 `WH_MOUSE_LL`（点在面板外自动收回，点击照常传给下层窗口）。
+    hook: RefCell<Option<HHOOK>>,
 }
 
 impl PanelWindow {
@@ -103,9 +127,11 @@ impl PanelWindow {
             )?
         };
         let shared = Rc::new(Shared {
+            hwnd,
             hits: RefCell::new(Vec::new()),
             origin: Cell::new((0, 0)),
             size: Cell::new((0, 0)),
+            visible: Cell::new(false),
             wheel: Cell::new(0),
             drag: Cell::new(None),
             events,
@@ -117,6 +143,7 @@ impl PanelWindow {
             painter,
             shared,
             visible: Cell::new(false),
+            hook: RefCell::new(None),
         })
     }
 
@@ -183,16 +210,46 @@ impl PanelWindow {
         self.shared.size.set(size);
         *self.shared.hits.borrow_mut() = rendered.hits;
         if !self.visible.replace(true) {
+            self.shared.visible.set(true);
             let _ = unsafe { ShowWindow(self.hwnd, SW_SHOWNA) };
+            self.install_hook();
         }
     }
 
     pub(super) fn hide(&self) {
+        self.remove_hook();
         let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
         self.visible.set(false);
+        self.shared.visible.set(false);
         self.shared.wheel.set(0);
         self.shared.hits.borrow_mut().clear();
         end_drag(&self.shared);
+    }
+
+    fn install_hook(&self) {
+        if self.hook.borrow().is_some() {
+            return;
+        }
+        let hook = unsafe {
+            SetWindowsHookExW(
+                WH_MOUSE_LL,
+                Some(mouse_proc),
+                Some(super::module_handle()),
+                0,
+            )
+        };
+        match hook {
+            Ok(hook) => *self.hook.borrow_mut() = Some(hook),
+            Err(error) => tracing::warn!(%error, "symbol panel mouse hook install failed"),
+        }
+    }
+
+    fn remove_hook(&self) {
+        if let Some(hook) = self.hook.borrow_mut().take()
+            && let Err(error) = unsafe { UnhookWindowsHookEx(hook) }
+        {
+            tracing::warn!(%error, "symbol panel mouse hook removal failed");
+        }
     }
 
     /// 主题换了：新主题的字体要装进面板自己的渲染器。
@@ -214,6 +271,7 @@ impl PanelWindow {
 
 impl Drop for PanelWindow {
     fn drop(&mut self) {
+        self.remove_hook();
         SHARED.with(|slot| *slot.borrow_mut() = None);
         let _ = unsafe { DestroyWindow(self.hwnd) };
     }
@@ -375,10 +433,47 @@ fn wheel(wparam: WPARAM) {
     }
 }
 
+fn is_button_down(msg: u32) -> bool {
+    matches!(
+        msg,
+        WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN
+    )
+}
+
+/// 面板弹着时的低级鼠标钩子：点在面板内容区与悬浮状态条之外时异步投递收起消息，不吞原点击。
+unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 && is_button_down(wparam.0 as u32) {
+        let pt = unsafe { (*(lparam.0 as *const MSLLHOOKSTRUCT)).pt };
+        let dismiss = SHARED.with(|slot| {
+            let guard = slot.try_borrow().ok()?;
+            let shared = guard.as_ref()?;
+            if !shared.visible.get() || shared.drag.get().is_some() || shared.covers(pt) {
+                return None;
+            }
+            if super::status::contains_point(pt) {
+                return None;
+            }
+            Some(shared.hwnd)
+        });
+        if let Some(hwnd) = dismiss {
+            let _ = unsafe { PostMessageW(Some(hwnd), WM_DISMISS_OUTSIDE, WPARAM(0), LPARAM(0)) };
+        }
+    }
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
         WM_NCHITTEST => hit_test(lparam),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_DISMISS_OUTSIDE => {
+            if let Some(shared) = shared()
+                && shared.visible.get()
+            {
+                (shared.events)(PanelMouse::Close);
+            }
+            LRESULT(0)
+        }
         WM_LBUTTONDOWN => {
             click(hwnd, false);
             LRESULT(0)

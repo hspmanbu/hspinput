@@ -25,12 +25,17 @@ impl Router {
         self.open_panel()
     }
 
-    /// 悬浮条、任务栏图标菜单：不管在不在组句都打开，上屏到 `session`（最近取过模式的那个应用）。
+    /// 悬浮条、任务栏图标菜单：已在开着时再点一次收起；否则不管在不在组句都打开，上屏到 `session`（最近取过模式的那个应用）。
     pub(super) fn open_panel_for(&mut self, session: Option<SessionId>) {
+        if self.panel_open() {
+            self.close_panel();
+            self.show_frame();
+            return;
+        }
         if let Some(session) = session {
             self.ensure_focus(session);
         }
-        if self.focused.is_none() || self.translation.is_some() || self.panel_open() {
+        if self.focused.is_none() || self.translation.is_some() {
             return;
         }
         if self.open_panel() {

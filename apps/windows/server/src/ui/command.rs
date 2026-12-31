@@ -25,6 +25,9 @@ pub(super) enum UiCommand {
     /// 收起悬浮状态条。
     StatusHide,
 
+    /// 2D 打字小猫按键反馈（仅内存状态；私密框不传字符）。
+    CatKey { key: Option<char>, private: bool },
+
     /// 换画法（渲染器 / 字体）。
     Configure(RenderSettings),
 

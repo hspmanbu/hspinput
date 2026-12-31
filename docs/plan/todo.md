@@ -156,7 +156,7 @@
   - [ ] 横排时翻页键展开成多行：Linux
   - [ ] 横排矩阵展开后翻页键逐行移动：Linux
   - [ ] 上屏键自定义：macOS
-  - [ ] 回车优先上屏译词：Windows、Linux
+  - [ ] 回车优先上屏译词：Linux
   - [ ] 额外翻页键：Linux
   - [ ] 高亮移动键：Linux
   - [ ] Emacs 风格候选键：Windows、Linux
@@ -165,14 +165,14 @@
   - [ ] 双拼键位提示：Linux
   - [ ] 拼音行显示声调：Linux
   - [ ] 候选差异字高亮：Linux
-  - [ ] 知意按电源自动切档：Windows、Linux
+  - [ ] 知意按电源自动切档：Linux
   - [ ] 青简剪贴板：Linux
   - [ ] v 模式参数 `cb` 读系统剪贴板：macOS、Linux
   - [ ] 小键盘数字：macOS、Linux
   - [ ] 组句时切换单字模式：macOS、Linux
   - [ ] 组句时按词跳：Linux
   - [ ] 按音节首字母跳光标：Linux
-  - [ ] 删除音节与清空组句：Windows、Linux
+  - [ ] 删除音节与清空组句：Linux
   - [ ] 成对符号自动补全：Linux
   - [ ] 竖排在光标上方时倒着排：Linux
   - [ ] 候选窗口动画：Linux

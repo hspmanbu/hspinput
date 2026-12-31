@@ -18,6 +18,12 @@ pub trait StatusSink: Send {
     /// 起旧版设置程序（右键菜单的「旧版设置」）。
     fn open_legacy_settings(&self) {}
 
+    /// 触发离线语音识别（状态条话筒格 / 快捷键）。
+    fn toggle_voice(&self) {}
+
+    /// 通知 2D 打字小猫发生了一次真实按键（仅内存展示，不落盘不上传；私密框不传具体字符）。
+    fn note_cat_key(&self, _key: Option<char>, _private: bool) {}
+
     /// 打开设置的「关于」页下载更新（右键菜单的「有新版本」）。
     fn open_download(&self) {}
 }

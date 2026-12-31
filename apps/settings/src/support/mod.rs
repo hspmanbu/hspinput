@@ -198,7 +198,7 @@ impl Feature {
             Self::GridPageKeysByRow => [Yes, Yes, Todo],
             // macOS 的空格走 insertText、回车走 insertNewline:，要另接
             Self::CommitKeys => [Todo, Yes, Yes],
-            Self::EnterTranslation => [Yes, Todo, Todo],
+            Self::EnterTranslation => [Yes, Yes, Todo],
             Self::ExtraPageKeys => [Yes, Yes, Todo],
             Self::HighlightKeys => [Yes, Yes, Todo],
             Self::ExtraCandidateNavigation => [Yes, Todo, Todo],
@@ -217,7 +217,7 @@ impl Feature {
             // Linux Server 的帧还不带差异字位置
             Self::CandidateDiffHighlight => [Yes, Yes, Todo],
             Self::ExperimentalModels => [Yes, Yes, Yes],
-            Self::ZhiyiAutoTier => [Yes, Todo, Todo],
+            Self::ZhiyiAutoTier => [Yes, Yes, Todo],
             Self::Clipboard => [Yes, Yes, Todo],
             // 壳要注入读系统剪贴板的 `Source`，目前只有 Windows 接了
             Self::VClipboardArg => [Todo, Yes, Todo],
@@ -228,7 +228,7 @@ impl Feature {
             Self::SingleChars => [Todo, Yes, Todo],
             Self::NextWord => [Yes, Yes, Todo],
             Self::SyllableJump => [Yes, Yes, Todo],
-            Self::CompositionEditing => [Yes, Todo, Todo],
+            Self::CompositionEditing => [Yes, Yes, Todo],
             Self::PickChar => [Todo, Yes, Yes],
             Self::CandidateFontWeight | Self::SeparateFonts => [Yes, Yes, Yes],
             Self::VerticalReverseAbove => [Yes, Yes, Todo],

@@ -7,6 +7,7 @@
 
 mod loader;
 mod models;
+mod power;
 mod state;
 
 use std::time::Duration;
@@ -66,8 +67,9 @@ impl Router {
     }
 
     fn apply_choice_tier(&mut self) {
+        let (on_battery, low_power) = power::power_state();
         self.engine
-            .set_choice_tier(self.applied_model.zhiyi_tier.choice_tier());
+            .set_choice_tier(self.applied_model.zhiyi_tier.resolve(on_battery, low_power));
     }
 
     /// 在后台线程加载选的模型；没有模型文件就什么都不做。
@@ -174,6 +176,11 @@ impl Router {
         self.attach_loaded_model();
         self.advance_rescoring();
         self.advance_key_hint();
+        if self.applied_model.enabled
+            && self.applied_model.zhiyi_tier == qingjian_platform::ZhiyiTier::Auto
+        {
+            self.apply_choice_tier();
+        }
         self.poll_config_reload();
     }
 

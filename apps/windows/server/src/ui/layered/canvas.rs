@@ -9,7 +9,7 @@ use windows::core::{Error, Result};
 
 /// 一张 top-down 32bpp DIB 与选进了它的内存 DC。像素只能经 [`Self::pixels`] / [`Self::pixels_direct`]
 /// （`&mut self`）访问，保证 GDI 在画的时候没有 Rust 侧切片指着同一块内存。
-pub(super) struct Canvas {
+pub(in crate::ui) struct Canvas {
     dib: HBITMAP,
     memdc: HDC,
     previous: HGDIOBJ,
@@ -19,7 +19,7 @@ pub(super) struct Canvas {
 }
 
 impl Canvas {
-    pub(super) fn new(w: i32, h: i32) -> Result<Self> {
+    pub(in crate::ui) fn new(w: i32, h: i32) -> Result<Self> {
         let header = BITMAPINFOHEADER {
             biSize: core::mem::size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: w,
@@ -56,16 +56,16 @@ impl Canvas {
         })
     }
 
-    pub(super) fn dc(&self) -> HDC {
+    pub(in crate::ui) fn dc(&self) -> HDC {
         self.memdc
     }
 
-    pub(super) fn size(&self) -> (i32, i32) {
+    pub(in crate::ui) fn size(&self) -> (i32, i32) {
         (self.width, self.height)
     }
 
     /// 像素（BGRA，top-down）。先 `GdiFlush` 把批量的 GDI 调用落到位图上。
-    pub(super) fn pixels(&mut self) -> &mut [u8] {
+    pub(in crate::ui) fn pixels(&mut self) -> &mut [u8] {
         // SAFETY: 缓冲由 CreateDIBSection 分配、w*h*4 字节连续、随 dib 存活；`&mut self` 保证独占。
         unsafe {
             let _ = GdiFlush();
@@ -74,7 +74,7 @@ impl Canvas {
     }
 
     /// 像素（BGRA，top-down），不做 `GdiFlush`：供青简渲染器纯 CPU 写入路径使用（从未在此 DC 上调用过 GDI 绘制）。
-    pub(super) fn pixels_direct(&mut self) -> &mut [u8] {
+    pub(in crate::ui) fn pixels_direct(&mut self) -> &mut [u8] {
         // SAFETY: 同 [`Self::pixels`]，且调用方未向该 DC 排队 GDI 绘图命令。
         unsafe {
             std::slice::from_raw_parts_mut(self.bits, (self.width * self.height * 4) as usize)

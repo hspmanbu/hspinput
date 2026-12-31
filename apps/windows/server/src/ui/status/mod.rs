@@ -5,6 +5,7 @@
 //! 拖动中 `WM_MOVING` 把内容区挡在工作区里，结束时 `WM_EXITSIZEMOVE` 报新位置；没挪就是点击，按 x 落进哪格。`WM_MOUSEACTIVATE` 回 `MA_NOACTIVATE` 不抢焦点。
 //! 一格的规格在 [`cell`]，摆放与点击在 [`placement`]。
 
+mod cat;
 mod cell;
 mod foreground;
 mod fullscreen;
@@ -24,13 +25,13 @@ use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::{DragDetect, ReleaseCapture};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HTCAPTION, HTCLIENT, IDC_HAND,
-    LoadCursorW, MA_NOACTIVATE, SendMessageW, WM_EXITSIZEMOVE, WM_LBUTTONDOWN, WM_MOUSEACTIVATE,
-    WM_MOVING, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    KillTimer, LoadCursorW, MA_NOACTIVATE, MSG, SendMessageW, SetTimer, WM_EXITSIZEMOVE,
+    WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOVING, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_TIMER,
+    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{Error, PCWSTR, Result, w};
 
-use qingjian_platform::{Appearance, monitor};
+use qingjian_platform::{Appearance, StatusBarStyle, monitor};
 use qingjian_render::{StatusCell, StatusMode};
 
 use self::cell::CellSpec;
@@ -75,6 +76,9 @@ pub(super) struct StatusBar {
     /// 摆放状态，与窗口过程共享。
     placement: Rc<Placement>,
 
+    /// 打字小猫纯内存状态（仅 UI 线程读写）。
+    cat_state: RefCell<cat::CatState>,
+
     /// 前台窗口变化钩子（RAII）。
     _foreground_hook: ForegroundHook,
 
@@ -83,18 +87,22 @@ pub(super) struct StatusBar {
 }
 
 /// 各格从左到右的动作。
-const ACTIONS: [StatusAction; 4] = [
+const ACTIONS: [StatusAction; 5] = [
     StatusAction::ToggleMode,
     StatusAction::TogglePunctuation,
     StatusAction::OpenSymbolPanel,
+    StatusAction::ToggleVoice,
     StatusAction::OpenSettings,
 ];
 
-/// 标点格在全角时的字，也是这一格最宽的样子。
-const FULL_WIDTH_TEXT: &str = "，。";
+/// 标点格在全角时的字，紧凑单字符（不再占两格全角宽）。
+const FULL_WIDTH_TEXT: &str = "。";
 
 /// 打开符号面板那一格的字。
 const PANEL_TEXT: &str = "符";
+
+/// 触发离线语音那一格的字。
+const VOICE_TEXT: &str = "语";
 
 impl StatusBar {
     /// 建一个隐藏的状态条窗口。
@@ -144,6 +152,7 @@ impl StatusBar {
             dpi: Cell::new(dpi),
             dark: Cell::new(dark),
             placement,
+            cat_state: RefCell::new(cat::CatState::default()),
             _foreground_hook: foreground_hook,
             painter,
         })
@@ -160,8 +169,45 @@ impl StatusBar {
     }
 
     pub(super) fn hide(&self) {
+        let _ = unsafe { KillTimer(Some(self.hwnd), cat::TIMER_ID) };
+        self.placement.visible.set(false);
         self.placement.foreground.on_hide();
         fullscreen::hide(self.hwnd, &self.placement.fullscreen_hidden);
+    }
+
+    /// 2D 打字小猫按键反馈（仅内存状态；非小猫模式或不可见时忽略，零 CPU）。
+    pub(super) fn on_cat_key(&self, key: Option<char>, private: bool) {
+        let is_cat = self
+            .data
+            .borrow()
+            .as_ref()
+            .is_some_and(|v| v.style == StatusBarStyle::Cat);
+        if !is_cat || !self.placement.visible.get() {
+            return;
+        }
+        let delay = self.cat_state.borrow_mut().on_key(key, private);
+        let _ = unsafe { SetTimer(Some(self.hwnd), cat::TIMER_ID, delay, None) };
+        self.render();
+    }
+
+    pub(super) fn is_cat_timer(&self, msg: &MSG) -> bool {
+        msg.message == WM_TIMER && msg.hwnd == self.hwnd && msg.wParam.0 == cat::TIMER_ID
+    }
+
+    /// UI 主循环收到打字小猫定时器时推进状态并重绘；完全空闲后立即撤掉定时器（零 CPU）。
+    pub(super) fn on_cat_timer(&self) {
+        let next = self.cat_state.borrow_mut().on_timer();
+        match next {
+            Some(ms) => {
+                let _ = unsafe { SetTimer(Some(self.hwnd), cat::TIMER_ID, ms, None) };
+            }
+            None => {
+                let _ = unsafe { KillTimer(Some(self.hwnd), cat::TIMER_ID) };
+            }
+        }
+        if self.placement.visible.get() {
+            self.render();
+        }
     }
 
     /// DPI 或深浅变了就重建主题。DPI 优先取所在位置显示器的，理由同候选窗口（#146）。
@@ -198,22 +244,23 @@ impl StatusBar {
         }
     }
 
-    /// 标点格的文字：当前模式下标点是全角还是半角。
+    /// 标点格的文字：当前模式下标点是全角还是半角（紧凑单字符）。
     fn punctuation_text(view: &StatusView) -> &'static str {
         if view.full_width {
             FULL_WIDTH_TEXT
         } else {
-            ",."
+            "."
         }
     }
 
-    /// 渲染器要的四格：模式（品牌色）、标点（生效时品牌色，否则灰）、符号面板（灰）、齿轮。
+    /// 渲染器要的五格：模式（品牌色）、标点（生效时品牌色，否则灰）、符号面板（灰）、语音（灰）、齿轮。
     fn status_cells(view: &StatusView) -> Vec<StatusCell> {
         vec![
             StatusCell::text(Self::mode_text(view), true).for_mode(view.status),
             StatusCell::text(Self::punctuation_text(view), view.full_width)
                 .sized_for(FULL_WIDTH_TEXT),
             StatusCell::text(PANEL_TEXT, false),
+            StatusCell::text(VOICE_TEXT, false),
             StatusCell::Gear,
         ]
     }
@@ -252,6 +299,13 @@ impl StatusBar {
                 action: StatusAction::OpenSymbolPanel,
             },
             CellSpec {
+                text: VOICE_TEXT.to_owned(),
+                sized_for: None,
+                font: theme.text_font,
+                color: theme.gloss_color,
+                action: StatusAction::ToggleVoice,
+            },
+            CellSpec {
                 text: "\u{2699}".to_owned(),
                 sized_for: None,
                 font: theme.symbol_font,
@@ -261,56 +315,83 @@ impl StatusBar {
         ]
     }
 
-    /// 画好贴上并显示；顺带记下各格边界给点击用。渲染器画不成就走 GDI。
+    /// 画好贴上并显示；顺带记下各格边界或二维区域给点击用。小猫样式走 [`cat::render`]。
     fn render(&self) {
-        let rendered = {
-            let data = self.data.borrow();
-            let mut painter = self.painter.borrow_mut();
-            match (data.as_ref(), painter.as_mut()) {
-                (Some(view), Some(painter)) => painter.render_status(
-                    &Self::status_cells(view),
-                    &view.mode,
-                    self.dark.get(),
-                    self.dpi.get(),
-                    view.size,
-                ),
-                _ => None,
-            }
-        };
-        let updated = match rendered {
-            Some(rendered) => {
-                let bitmap = &rendered.rendered;
-                let content = (bitmap.content_width as i32, bitmap.content_height as i32);
-                if content.0 <= 0 || content.1 <= 0 {
-                    self.hide();
-                    return;
+        let is_cat = self
+            .data
+            .borrow()
+            .as_ref()
+            .is_some_and(|v| v.style == StatusBarStyle::Cat);
+        let updated = if is_cat {
+            self.render_cat()
+        } else {
+            self.placement.regions.borrow_mut().clear();
+            let rendered = {
+                let data = self.data.borrow();
+                let mut painter = self.painter.borrow_mut();
+                match (data.as_ref(), painter.as_mut()) {
+                    (Some(view), Some(painter)) => painter.render_status(
+                        &Self::status_cells(view),
+                        &view.mode,
+                        self.dark.get(),
+                        self.dpi.get(),
+                        view.size,
+                    ),
+                    _ => None,
                 }
-                let offset = (bitmap.content_x as i32, bitmap.content_y as i32);
-                let size = (bitmap.pixmap.width() as i32, bitmap.pixmap.height() as i32);
-                self.placement
-                    .cells_start
-                    .set(rendered.cell_start.round() as i32);
-                *self.placement.cells.borrow_mut() = rendered
-                    .cell_edges
-                    .iter()
-                    .zip(ACTIONS)
-                    .map(|(edge, action)| (edge.round() as i32, action))
-                    .collect();
-                let anchor = self.anchor(offset, size, content);
-                layered::present(
-                    self.hwnd,
-                    &bitmap.pixmap,
-                    (anchor.0 - offset.0, anchor.1 - offset.1),
-                )
+            };
+            match rendered {
+                Some(rendered) => {
+                    let bitmap = &rendered.rendered;
+                    let content = (bitmap.content_width as i32, bitmap.content_height as i32);
+                    if content.0 <= 0 || content.1 <= 0 {
+                        self.hide();
+                        return;
+                    }
+                    let offset = (bitmap.content_x as i32, bitmap.content_y as i32);
+                    let size = (bitmap.pixmap.width() as i32, bitmap.pixmap.height() as i32);
+                    self.placement
+                        .cells_start
+                        .set(rendered.cell_start.round() as i32);
+                    *self.placement.cells.borrow_mut() = rendered
+                        .cell_edges
+                        .iter()
+                        .zip(ACTIONS)
+                        .map(|(edge, action)| (edge.round() as i32, action))
+                        .collect();
+                    let anchor = self.anchor(offset, size, content);
+                    layered::present(
+                        self.hwnd,
+                        &bitmap.pixmap,
+                        (anchor.0 - offset.0, anchor.1 - offset.1),
+                    )
+                }
+                None => self.render_gdi(),
             }
-            None => self.render_gdi(),
         };
         if updated.is_ok() {
+            self.placement.visible.set(true);
             self.placement.foreground.on_show();
             fullscreen::show(self.hwnd, &self.placement.fullscreen_hidden);
         } else {
             self.hide();
         }
+    }
+
+    fn render_cat(&self) -> Result<()> {
+        let theme = self.theme.borrow().clone();
+        let data = self.data.borrow();
+        let Some(view) = data.as_ref() else {
+            return Err(Error::from(E_INVALIDARG));
+        };
+        let state = self.cat_state.borrow();
+        let frame = cat::render(view, &state, &theme, self.dpi.get(), self.dark.get())?;
+        drop(state);
+        drop(data);
+        self.placement.cells.borrow_mut().clear();
+        *self.placement.regions.borrow_mut() = frame.regions;
+        let anchor = self.anchor((0, 0), frame.content, frame.content);
+        layered::present_canvas(self.hwnd, &frame.canvas, anchor)
     }
 
     /// 内容左上角：记住的位置，没有就右下角，再夹进工作区；顺带记下，连同这次的留白与内容大小（拖动时用）。
@@ -424,9 +505,15 @@ fn paint_cells(
 
 impl Drop for StatusBar {
     fn drop(&mut self) {
+        let _ = unsafe { KillTimer(Some(self.hwnd), cat::TIMER_ID) };
         PLACEMENTS.with(|map| map.borrow_mut().remove(&(self.hwnd.0 as isize)));
         let _ = unsafe { DestroyWindow(self.hwnd) };
     }
+}
+
+/// 屏幕坐标是否落在任一可见状态条的内容区内（供符号面板外点击钩子避开「符」格）。
+pub(super) fn contains_point(pt: POINT) -> bool {
+    PLACEMENTS.with(|map| map.borrow().values().any(|p| p.contains_point(pt)))
 }
 
 /// 首次出现的位置：窗口（含阴影）贴主显示器工作区右下角，留出边距；返回内容左上角。
@@ -488,8 +575,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     )
                 };
             } else if let Some(placement) = placement_of(hwnd) {
-                // lparam 低 16 位是客户区 x（有符号）。
-                placement.on_click((lparam.0 & 0xFFFF) as i16 as i32);
+                let cx = (lparam.0 & 0xFFFF) as i16 as i32;
+                let cy = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+                placement.on_click_point(cx, cy);
             }
             LRESULT(0)
         }

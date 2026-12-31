@@ -166,6 +166,14 @@ impl App for Settings {
             }
             Message::ConfirmClearLearned => self.confirm_clear_learned(),
             Message::CancelClearLearned => self.learned_clear_confirm = false,
+            Message::CheckUserWords => {
+                self.menu = None;
+                self.check_user_words();
+            }
+            Message::PurgeUserWords => {
+                self.menu = None;
+                self.purge_misread_user_words();
+            }
             Message::BlockedTable(event) => self.handle_blocked_table(event),
             Message::AddBlockedInline => self.start_blocked_edit(None),
             Message::EditBlockedInline(index) => self.start_blocked_edit(Some(index)),

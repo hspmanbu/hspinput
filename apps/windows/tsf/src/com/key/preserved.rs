@@ -42,6 +42,14 @@ pub(crate) const GUID_SINGLE_CHARS: GUID = GUID::from_u128(0x500b4d85_d43c_4b34_
 /// 组句中按词跳快捷键的动态保留键标识（只在组句中登记，结束组句立即撤掉）。
 pub(crate) const GUID_NEXT_WORD: GUID = GUID::from_u128(0xe8b17b39_1237_4a33_9ce0_460ff32e5974);
 
+/// 组句中删除前一个音节快捷键的动态保留键标识。
+pub(crate) const GUID_DELETE_SYLLABLE: GUID =
+    GUID::from_u128(0x9a3d14c2_6b71_4e80_a91f_22d04e68b715);
+
+/// 组句中清空整段组句快捷键的动态保留键标识。
+pub(crate) const GUID_CANCEL_COMPOSITION: GUID =
+    GUID::from_u128(0x4c17e8a9_3f02_4d19_8c6e_5b12a7f39402);
+
 /// 刚补完一对空成对符号时的瞬态退格保留键标识（仅在刚补完一对空括号时登记，下一键或退格命中立即撤掉）：
 /// 系统自带的记事本这类宿主在没组句时不把 `VK_BACK` 送到 `OnTestKeyDown`，靠瞬态保留键在放行退格前顺带删掉补上的右半边。
 pub(crate) const GUID_PAIR_BACKSPACE: GUID =

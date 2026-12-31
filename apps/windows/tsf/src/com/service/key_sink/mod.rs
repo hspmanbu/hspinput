@@ -194,6 +194,20 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
                 self.sync_composing_preserved_keys();
                 None
             }
+        } else if guid == preserved::GUID_DELETE_SYLLABLE {
+            if composing_active && !self.mode_state.vietnamese() {
+                self.delete_syllable_preserved.get()
+            } else {
+                self.sync_composing_preserved_keys();
+                None
+            }
+        } else if guid == preserved::GUID_CANCEL_COMPOSITION {
+            if composing_active && !self.mode_state.vietnamese() {
+                self.cancel_composition_preserved.get()
+            } else {
+                self.sync_composing_preserved_keys();
+                None
+            }
         } else if guid == preserved::GUID_TRANSLATE {
             self.translate_combo.get()
         } else if guid == preserved::GUID_TRANSLATE_PANEL && !self.shared.composing() {
@@ -309,10 +323,16 @@ impl TextService_Impl {
             || zhuyin_punctuation_key(event, input.zhuyin)
             || guard_backspace(event, self.shared.emptied_backspace())
             || (self.shared.composing()
-                && [input.predict, input.single_chars, input.next_word]
-                    .into_iter()
-                    .flatten()
-                    .any(|combo| combo.matches(event)))
+                && [
+                    input.predict,
+                    input.single_chars,
+                    input.next_word,
+                    input.delete_syllable,
+                    input.cancel_composition,
+                ]
+                .into_iter()
+                .flatten()
+                .any(|combo| combo.matches(event)))
     }
 
     /// 组句外紧随上屏的空格 / 回车 / 退格 / Shift 大写：在 Test 阶段先通知 Server 同步上文，
@@ -715,6 +735,8 @@ fn should_preflight_syllable_jump(
         input.predict,
         input.single_chars,
         input.next_word,
+        input.delete_syllable,
+        input.cancel_composition,
         input.pronounce,
     ]
     .into_iter()

@@ -167,6 +167,20 @@ impl Router {
 
     fn handle_key(&mut self, session: SessionId, event: KeyEvent) -> ServerMessage {
         self.ensure_focus(session);
+        // 打字小猫实时动画与按键字母展示：仅内存状态，绝不落盘或上传；私密框不传具体字符。
+        if self.config.status_enabled
+            && self.config.status_style == qingjian_platform::StatusBarStyle::Cat
+        {
+            let private = self.is_private();
+            let key = if private {
+                None
+            } else {
+                event
+                    .character
+                    .filter(|c| c.is_ascii_graphic() || *c == ' ')
+            };
+            self.status.note_cat_key(key, private);
+        }
         self.pending_caret = None;
         self.notice = None;
         let menu_closed = self.candidates.close_menu();

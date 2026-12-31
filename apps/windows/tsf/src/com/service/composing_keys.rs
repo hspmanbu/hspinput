@@ -22,6 +22,8 @@ const ALL_LETTERS_MASK: u32 = (1 << 26) - 1;
 struct ComposingKeysPlan {
     single_chars: Option<KeyCombo>,
     next_word: Option<KeyCombo>,
+    delete_syllable: Option<KeyCombo>,
+    cancel_composition: Option<KeyCombo>,
     syllable_jump_mask: u32,
 }
 
@@ -39,6 +41,8 @@ impl TextService_Impl {
         let current = ComposingKeysPlan {
             single_chars: self.single_chars_preserved.get(),
             next_word: self.next_word_preserved.get(),
+            delete_syllable: self.delete_syllable_preserved.get(),
+            cancel_composition: self.cancel_composition_preserved.get(),
             syllable_jump_mask: self.syllable_jump_preserved.get(),
         };
         let want_pair_backspace = !self.shared.composing()
@@ -78,6 +82,16 @@ impl TextService_Impl {
             && let Some(old) = self.next_word_preserved.take()
         {
             preserved::unregister(&keystroke, &preserved::GUID_NEXT_WORD, old);
+        }
+        if current.delete_syllable != desired.delete_syllable
+            && let Some(old) = self.delete_syllable_preserved.take()
+        {
+            preserved::unregister(&keystroke, &preserved::GUID_DELETE_SYLLABLE, old);
+        }
+        if current.cancel_composition != desired.cancel_composition
+            && let Some(old) = self.cancel_composition_preserved.take()
+        {
+            preserved::unregister(&keystroke, &preserved::GUID_CANCEL_COMPOSITION, old);
         }
         let mut active_mask = current.syllable_jump_mask;
         let to_remove = active_mask & !desired.syllable_jump_mask;
@@ -124,6 +138,38 @@ impl TextService_Impl {
                 )),
             }
         }
+        if self.delete_syllable_preserved.get() != desired.delete_syllable
+            && let Some(combo) = desired.delete_syllable
+        {
+            match preserved::register(
+                &keystroke,
+                self.client_id.get(),
+                &preserved::GUID_DELETE_SYLLABLE,
+                combo,
+                "删除音节（H输入）",
+            ) {
+                Ok(()) => self.delete_syllable_preserved.set(Some(combo)),
+                Err(error) => log(&format!(
+                    "delete_syllable composing preserved key registration failed: {error}"
+                )),
+            }
+        }
+        if self.cancel_composition_preserved.get() != desired.cancel_composition
+            && let Some(combo) = desired.cancel_composition
+        {
+            match preserved::register(
+                &keystroke,
+                self.client_id.get(),
+                &preserved::GUID_CANCEL_COMPOSITION,
+                combo,
+                "清空组句（H输入）",
+            ) {
+                Ok(()) => self.cancel_composition_preserved.set(Some(combo)),
+                Err(error) => log(&format!(
+                    "cancel_composition composing preserved key registration failed: {error}"
+                )),
+            }
+        }
         let to_add = desired.syllable_jump_mask & !active_mask;
         for index in iter_bits(to_add) {
             let letter = (b'a' + index) as char;
@@ -153,6 +199,12 @@ impl TextService_Impl {
         }
         if let Some(combo) = self.next_word_preserved.take() {
             preserved::unregister(keystroke, &preserved::GUID_NEXT_WORD, combo);
+        }
+        if let Some(combo) = self.delete_syllable_preserved.take() {
+            preserved::unregister(keystroke, &preserved::GUID_DELETE_SYLLABLE, combo);
+        }
+        if let Some(combo) = self.cancel_composition_preserved.take() {
+            preserved::unregister(keystroke, &preserved::GUID_CANCEL_COMPOSITION, combo);
         }
         let mask = self.syllable_jump_preserved.replace(0);
         for index in iter_bits(mask) {
@@ -195,6 +247,15 @@ fn desired_composing_keys(
     let next_word = input
         .next_word
         .filter(|&combo| !taken(combo) && Some(combo) != single_chars);
+    let delete_syllable = input.delete_syllable.filter(|&combo| {
+        !taken(combo) && Some(combo) != single_chars && Some(combo) != next_word
+    });
+    let cancel_composition = input.cancel_composition.filter(|&combo| {
+        !taken(combo)
+            && Some(combo) != single_chars
+            && Some(combo) != next_word
+            && Some(combo) != delete_syllable
+    });
     let mut syllable_jump_mask = if input.syllable_jump {
         raw_syllable_mask & ALL_LETTERS_MASK
     } else {
@@ -204,7 +265,7 @@ fn desired_composing_keys(
         for combo in reserved
             .iter()
             .copied()
-            .chain([single_chars, next_word])
+            .chain([single_chars, next_word, delete_syllable, cancel_composition])
             .flatten()
         {
             if let Some(bit) = ctrl_only_letter_bit(combo) {
@@ -215,6 +276,8 @@ fn desired_composing_keys(
     ComposingKeysPlan {
         single_chars,
         next_word,
+        delete_syllable,
+        cancel_composition,
         syllable_jump_mask,
     }
 }

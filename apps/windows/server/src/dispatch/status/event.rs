@@ -13,8 +13,11 @@ pub enum StatusEvent {
     /// 菜单里点了「悬浮状态条」：翻转显示开关。
     ToggleStatusBar,
 
-    /// 点了「符」格或菜单里的「符号面板…」：打开符号面板。
+    /// 点了「符」格或菜单里的「符号面板…」：打开/收起符号面板。
     OpenSymbolPanel,
+
+    /// 点了「语」话筒格：触发离线语音识别。
+    ToggleVoice,
 
     /// 菜单里点了「设置…」。
     OpenSettings,

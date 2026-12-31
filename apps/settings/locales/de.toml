@@ -156,6 +156,10 @@ save = "Speichern"
 undo = "Rückgängig"
 
 [language]
+status_bar_style = "Style"
+status_bar_classic = "Classic"
+status_bar_cat = "Typing Cat"
+status_bar_cat_size = "Cat size"
 english_mode = "Englischmodus"
 english_mode_info = "Wenn aus, lässt sich nur Chinesisch tippen"
 default_english = "Im Englischmodus starten"
@@ -348,6 +352,10 @@ codes_info = "Kandidaten nach Strichen oder Zeichenform filtern"
 code_count = "{n}"
 
 [learned]
+check_user_words = "Check readings"
+check_clean = "No misread user words found"
+check_found = "Found {n} misread user words"
+purge_misread = "Purge misread ({n})"
 info = "Löschen stellt die ursprüngliche Reihenfolge wieder her; Wörter aus den Wörterbüchern lassen sich weiter eingeben."
 info_cloud = "Cloud-Vorschläge, die du bei den Kandidaten gelöscht hast. Ohne den Eintrag kann der Vorschlag wieder erscheinen."
 turn_on = "Zum Weiterlernen „Kandidaten → Tippgewohnheiten lernen“ einschalten."

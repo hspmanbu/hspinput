@@ -156,6 +156,10 @@ save = "保存"
 undo = "撤销"
 
 [language]
+status_bar_style = "样式"
+status_bar_classic = "经典"
+status_bar_cat = "打字小猫"
+status_bar_cat_size = "小猫大小"
 english_mode = "英文模式"
 english_mode_info = "关掉后只打中文"
 default_english = "默认英文模式"
@@ -348,6 +352,10 @@ codes_info = "用笔画或字形筛选候选"
 code_count = "{n} 套"
 
 [learned]
+check_user_words = "核对错读音"
+check_clean = "未发现错读音用户词"
+check_found = "发现 {n} 条错读音用户词"
+purge_misread = "清理错读音（{n}）"
 info = "删除后恢复原来的排序，词库中已有的词仍可输入。"
 info_cloud = "在候选中删除过的云联想。删除记录后，该联想可再次出现。"
 turn_on = "打开「候选 → 学习输入习惯」后继续记录。"

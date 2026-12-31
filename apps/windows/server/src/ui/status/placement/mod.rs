@@ -6,7 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
 pub(super) use self::action::StatusAction;
@@ -32,8 +32,14 @@ pub(super) struct Placement {
     /// 上次画出的第一格左边界（内容坐标）；左边的装饰点了不响应。
     pub(super) cells_start: Cell<i32>,
 
-    /// 上次画出的各格右边界（内容坐标）与动作，从左到右；点击按 x 落进哪格。
+    /// 上次画出的各格右边界（内容坐标）与动作，从左到右；经典条点击按 x 落进哪格。
     pub(super) cells: RefCell<Vec<(i32, StatusAction)>>,
+
+    /// 2D 打字小猫模式下的精确点击区域（内容坐标）；非空时优先按二维矩形命中。
+    pub(super) regions: RefCell<Vec<(RECT, StatusAction)>>,
+
+    /// 状态条当前是否可见（供符号面板的低级鼠标钩子跳过落在状态条上的点击）。
+    pub(super) visible: Cell<bool>,
 
     /// 前台全屏、暂时收起了（见 [`super::fullscreen`]）。
     pub(super) fullscreen_hidden: Cell<bool>,
@@ -59,6 +65,8 @@ impl Placement {
             pos: Cell::new(None),
             cells_start: Cell::new(0),
             cells: RefCell::new(Vec::new()),
+            regions: RefCell::new(Vec::new()),
+            visible: Cell::new(false),
             fullscreen_hidden: Cell::new(false),
             foreground: ForegroundWatch::new(hwnd, ime_activity),
             events,
@@ -94,24 +102,47 @@ impl Placement {
         }
     }
 
-    /// 单击：`client_x` 是客户区横坐标。
-    pub(super) fn on_click(&self, client_x: i32) {
-        let x = client_x - self.offset.get().0;
-        if x < self.cells_start.get() {
-            return;
+    /// 屏幕坐标是否落在当前可见的状态条内容区内。
+    pub(super) fn contains_point(&self, pt: POINT) -> bool {
+        if !self.visible.get() {
+            return false;
         }
-        let action = self
-            .cells
-            .borrow()
-            .iter()
-            .find(|(right, _)| x < *right)
-            .map(|(_, action)| *action);
+        let Some((ox, oy)) = self.pos.get() else {
+            return false;
+        };
+        let (w, h) = self.content.get();
+        pt.x >= ox && pt.y >= oy && pt.x < ox + w && pt.y < oy + h
+    }
+
+    /// 单击：优先按小猫模式的二维点击区域命中，否则按经典状态条 x 坐标命中。
+    pub(super) fn on_click_point(&self, client_x: i32, client_y: i32) {
+        let (dx, dy) = self.offset.get();
+        let x = client_x - dx;
+        let y = client_y - dy;
+        let regions = self.regions.borrow();
+        let action = if !regions.is_empty() {
+            regions
+                .iter()
+                .find(|(rect, _)| x >= rect.left && y >= rect.top && x < rect.right && y < rect.bottom)
+                .map(|(_, action)| *action)
+        } else {
+            drop(regions);
+            if x < self.cells_start.get() {
+                return;
+            }
+            self.cells
+                .borrow()
+                .iter()
+                .find(|(right, _)| x < *right)
+                .map(|(_, action)| *action)
+        };
         match action {
             Some(StatusAction::ToggleMode) => (self.events)(StatusEvent::ToggleMode),
             Some(StatusAction::TogglePunctuation) => {
                 (self.events)(StatusEvent::TogglePunctuation);
             }
             Some(StatusAction::OpenSymbolPanel) => (self.events)(StatusEvent::OpenSymbolPanel),
+            Some(StatusAction::ToggleVoice) => (self.events)(StatusEvent::ToggleVoice),
             Some(StatusAction::OpenSettings) => crate::ui::open_settings(),
             None => {}
         }

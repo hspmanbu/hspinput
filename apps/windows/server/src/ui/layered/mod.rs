@@ -3,7 +3,7 @@
 //! 青简渲染器画好的整张位图（已含阴影）走 [`present`]，只做 RGBA → BGRA 再贴；主题要的系统材质在 [`backdrop`]。
 
 pub(super) mod backdrop;
-mod canvas;
+pub(super) mod canvas;
 mod round_rect;
 
 use std::cell::RefCell;
@@ -104,6 +104,11 @@ pub(super) fn composite(hwnd: HWND, layered: &Layered) -> Result<()> {
     // GDI 只写 RGB、把碰到的像素 alpha 留成 0（分层窗口里会全透明），画完把内容区补回 255。
     restore_content_alpha(canvas.pixels(), w, h, &round);
     update(hwnd, canvas.dc(), layered.win_pos, (w, h), 255)
+}
+
+/// 直接把外部绘制好的预乘 BGRA [`Canvas`] 贴到分层窗口上。
+pub(super) fn present_canvas(hwnd: HWND, canvas: &Canvas, win_pos: (i32, i32)) -> Result<()> {
+    update(hwnd, canvas.dc(), win_pos, canvas.size(), 255)
 }
 
 /// 把渲染器出的预乘 RGBA 位图（已含阴影边）贴到分层窗口上，`win_pos` 是位图左上角的屏幕坐标。

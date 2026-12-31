@@ -9,8 +9,11 @@ pub(crate) enum StatusAction {
     /// 「，。/ ,.」：切全角标点。
     TogglePunctuation,
 
-    /// 「符」：打开符号面板。
+    /// 「符」：打开/收起符号面板。
     OpenSymbolPanel,
+
+    /// 「语」：触发离线语音识别。
+    ToggleVoice,
 
     /// 齿轮：打开设置程序（UI 线程直接起进程，不经 Router）。
     OpenSettings,

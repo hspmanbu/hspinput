@@ -4,7 +4,9 @@ use bamboo_slip::taffy::{FlexDirection, NodeId, Style};
 use bamboo_slip::{
     Branch, Checkbox, RenderError, SettingRow, TextField, Ui, Visual, group, section_title,
 };
-use qingjian_platform::{DEFAULT_ENGLISH_CANDIDATES_ON, ShiftLetter, SwitchKey, ThirdInputMethod};
+use qingjian_platform::{
+    DEFAULT_ENGLISH_CANDIDATES_ON, ShiftLetter, StatusBarStyle, SwitchKey, ThirdInputMethod,
+};
 
 use crate::i18n::tr;
 use crate::message::{FieldId, Message, Popup};
@@ -176,22 +178,51 @@ pub fn language(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Render
     out.push(nested(ui, page, rows)?);
 
     if Feature::StatusBar.here() {
+        let on = config.status_bar.enabled;
+        let is_cat = config.status_bar.style == StatusBarStyle::Cat;
         let status = toggle(
             ui,
             page,
             tr("language.status_bar"),
             ("status_bar", "enabled"),
-            config.status_bar.enabled,
+            on,
         )?;
         let rows = vec![branch(ui, page, "status-bar", status, |ui| {
-            Ok(vec![percent_slider(
+            let style_picker = choice(
                 ui,
                 page,
-                (tr("language.status_bar_size"), ("status_bar", "size")),
-                config.status_bar.size(),
-                (60.0, 150.0),
-                !config.status_bar.enabled,
-            )?])
+                "status-bar-style",
+                &StatusBarStyle::ALL,
+                config.status_bar.style,
+                |style| match style {
+                    StatusBarStyle::Classic => tr("language.status_bar_classic"),
+                    StatusBarStyle::Cat => tr("language.status_bar_cat"),
+                },
+                |style| Message::set("status_bar", "style", style.key()),
+            )?;
+            let style_row = SettingRow::new(tr("language.status_bar_style"))
+                .control(style_picker)
+                .build(ui, theme)?;
+            let size_row = if is_cat {
+                percent_slider(
+                    ui,
+                    page,
+                    (tr("language.status_bar_cat_size"), ("status_bar", "cat_size")),
+                    config.status_bar.cat_scale(),
+                    (50.0, 200.0),
+                    !on,
+                )?
+            } else {
+                percent_slider(
+                    ui,
+                    page,
+                    (tr("language.status_bar_size"), ("status_bar", "size")),
+                    config.status_bar.size(),
+                    (60.0, 150.0),
+                    !on,
+                )?
+            };
+            Ok(vec![style_row, size_row])
         })?];
         out.push(section_title(ui, theme, tr("language.section_status_bar"))?);
         out.push(nested(ui, page, rows)?);

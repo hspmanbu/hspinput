@@ -3,7 +3,7 @@ use qingjian_platform::protocol::{CandidateSkin, KeyModifiers};
 use qingjian_platform::{
     Appearance, AppsConfig, CandidateRenderer, CommitKeys, Config, FontSlot, HighlightKeys,
     KeyCombo, KeyHintMode, LayoutMode, LogLevel, NumpadDigit, PageKeys, PreeditMode,
-    QuickSelectKeys, Scheme, SwitchKeys, ThirdInputMethod,
+    QuickSelectKeys, Scheme, StatusBarStyle, SwitchKeys, ThirdInputMethod,
 };
 use qingjian_render::{TextWeights, UserFonts};
 
@@ -129,8 +129,11 @@ pub struct RouterConfig {
     /// 按应用的设置（`[apps]`），按宿主 exe 名认。
     pub apps: AppsConfig,
 
-    /// 上屏第一 / 第二个译词的修饰键（`[shortcut] translation` / `translation_second`）。
+    /// 数字键配这些修饰键：上屏候选的译词（`[shortcut] translation` / `translation_second`）。
     pub translation_keys: (KeyModifiers, KeyModifiers),
+
+    /// 回车优先上屏高亮候选的第一条非中文译词（`[shortcut] enter_translation`）。
+    pub enter_translation: bool,
 
     /// 「翻译选中文字」快捷键（`[shortcut] translate_selection`）。
     pub translate_selection: KeyCombo,
@@ -162,6 +165,12 @@ pub struct RouterConfig {
     /// 组句中按词跳的快捷键（`[shortcut] next_word`）；与别的组合键撞了时不用，同 `single_chars`。
     pub next_word: Option<KeyCombo>,
 
+    /// 组句中删除前一个音节的快捷键（`[shortcut] delete_syllable`）。
+    pub delete_syllable: Option<KeyCombo>,
+
+    /// 组句中清空整段组句的快捷键（`[shortcut] cancel_composition`）。
+    pub cancel_composition: Option<KeyCombo>,
+
     /// 组句中按 `Ctrl + 字母` 跳到对应首字母音节前（`[shortcut] syllable_jump`）。
     pub syllable_jump: bool,
 
@@ -177,6 +186,12 @@ pub struct RouterConfig {
 
     /// 状态条大小（`[status_bar] size`，百分比，已收到 60–150）。
     pub status_size: u8,
+
+    /// 状态条样式（`[status_bar] style`）。
+    pub status_style: StatusBarStyle,
+
+    /// 打字小猫整体显示大小（`[status_bar] cat_size`，百分比，50–200）。
+    pub status_cat_size: u8,
 
     /// 拼音侧方案（`[general] scheme`）。
     pub scheme: Scheme,
@@ -322,6 +337,7 @@ impl From<&Config> for RouterConfig {
                 let (first, second) = config.shortcut.translation_keys();
                 (first.into(), second.into())
             },
+            enter_translation: config.shortcut.enter_translation,
             translate_selection: config.shortcut.translate_selection,
             translate_panel: config.shortcut.translate_panel,
             predict: config.shortcut.predict,
@@ -344,11 +360,15 @@ impl From<&Config> for RouterConfig {
                 .filter(|key| *key != config.shortcut.translate_selection),
             single_chars: config.shortcut.single_chars_key(),
             next_word: config.shortcut.next_word_key(),
+            delete_syllable: config.shortcut.delete_syllable_key(),
+            cancel_composition: config.shortcut.cancel_composition_key(),
             syllable_jump: config.shortcut.syllable_jump,
             pick_char: config.shortcut.pick_char_key(config.general.page_keys()),
             status_enabled: config.status_bar.enabled,
             status_pos: config.status_bar.x.zip(config.status_bar.y),
             status_size: config.status_bar.size.clamp(60, 150),
+            status_style: config.status_bar.style,
+            status_cat_size: config.status_bar.cat_size.clamp(50, 200),
             scheme: config.general.scheme(),
             traditional: config.general.traditional() != TraditionalVariant::Off,
             last_traditional: config.general.last_traditional(),

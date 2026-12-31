@@ -72,6 +72,14 @@ pub struct InputSettings {
     #[serde(default)]
     pub next_word: Option<KeyCombo>,
 
+    /// 组句中删前一个音节的快捷键（`[shortcut] delete_syllable`）；旧 Server 没有这项。
+    #[serde(default)]
+    pub delete_syllable: Option<KeyCombo>,
+
+    /// 组句中清空整段组句的快捷键（`[shortcut] cancel_composition`）；旧 Server 没有这项。
+    #[serde(default)]
+    pub cancel_composition: Option<KeyCombo>,
+
     /// 组句中按音节首字母跳光标（`[shortcut] syllable_jump`）；旧 Server 没有这项，DLL 就不吃它。
     #[serde(default)]
     pub syllable_jump: bool,
@@ -148,6 +156,8 @@ impl Default for InputSettings {
             show_english_pronunciation: false,
             single_chars: None,
             next_word: None,
+            delete_syllable: None,
+            cancel_composition: None,
             syllable_jump: false,
             candidate_font_size: crate::config::FontSize::default(),
             preedit_font_size: crate::config::FontSize::default(),

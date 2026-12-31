@@ -156,6 +156,10 @@ save = "儲存"
 undo = "復原"
 
 [language]
+status_bar_style = "樣式"
+status_bar_classic = "經典"
+status_bar_cat = "打字小貓"
+status_bar_cat_size = "小貓大小"
 english_mode = "英文模式"
 english_mode_info = "關掉後只打中文"
 default_english = "預設英文模式"
@@ -348,6 +352,10 @@ codes_info = "用筆畫或字形篩選候選"
 code_count = "{n} 套"
 
 [learned]
+check_user_words = "核對錯讀音"
+check_clean = "未發現錯讀音使用者詞"
+check_found = "發現 {n} 條錯讀音使用者詞"
+purge_misread = "清理錯讀音（{n}）"
 info = "刪除後恢復原來的排序，詞庫中已有的詞仍可輸入。"
 info_cloud = "在候選中刪除過的雲聯想。刪除記錄後，該聯想可再次出現。"
 turn_on = "開啟「候選 → 學習輸入習慣」後繼續記錄。"

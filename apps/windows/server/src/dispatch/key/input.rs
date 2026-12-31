@@ -1,7 +1,9 @@
 //! 按键怎么作用到 Engine / 高亮上。分流规则与 macOS 壳的 `handle_text` / `handle_command` 对齐。
 
 use qingjian_core::candidate::arrows::{Arrow, Focus};
-use qingjian_core::{Backspace, CandidateKind, PairEdit, QUESTION_PREFIX, punctuation, zhuyin};
+use qingjian_core::{
+    Backspace, CandidateKind, Language, PairEdit, QUESTION_PREFIX, punctuation, zhuyin,
+};
 use qingjian_platform::protocol::{CaretEdit, KeyEvent, KeyModifiers};
 use qingjian_platform::{CommitKey, CommitKeys, CommitRoute, NumpadDigit};
 
@@ -57,6 +59,25 @@ impl Router {
                 Some(text) => Effect::Changed((!text.is_empty()).then_some(text)),
                 None => Effect::Navigated,
             };
+        }
+        // 组句编辑键：删除光标前一个音节 / 清空整段组句（`[shortcut] delete_syllable` / `cancel_composition`）。
+        if self.composing()
+            && self.config.delete_syllable.is_some_and(|combo| {
+                event.virtual_key == combo.virtual_key()
+                    && event.modifiers.chord() == combo.modifiers.into()
+            })
+        {
+            self.engine.delete_syllable_backward();
+            return Effect::Changed(None);
+        }
+        if self.composing()
+            && self.config.cancel_composition.is_some_and(|combo| {
+                event.virtual_key == combo.virtual_key()
+                    && event.modifiers.chord() == combo.modifiers.into()
+            })
+        {
+            self.engine.clear();
+            return Effect::Changed(None);
         }
         // 以词定字：组句中按快捷键取高亮候选的第一个字，带 Shift 取最后一个字。
         // 这一下把整段拼音吃掉（取字用的是这个词的读音），所以不必再问剩下的拼音怎么处理。
@@ -340,6 +361,20 @@ impl Router {
                     } else {
                         Effect::Changed(Some(self.commit_highlighted()))
                     }
+                } else if self.config.enter_translation
+                    && event.modifiers.chord() == KeyModifiers::default()
+                    && let Some(candidate) = self.annotated_candidate_on_page(
+                        (self.highlight % self.config.page_size) + 1,
+                    )
+                    && candidate
+                        .translation
+                        .as_ref()
+                        .filter(|t| t.language != Language::Chinese)
+                        .and_then(|t| t.senses().first())
+                        .is_some_and(|sense| !sense.text.trim().is_empty())
+                    && let Some(text) = self.engine.commit_translation(&candidate, 0)
+                {
+                    Effect::Changed(Some(text))
                 } else {
                     Effect::Changed(Some(self.engine.take_raw()))
                 }

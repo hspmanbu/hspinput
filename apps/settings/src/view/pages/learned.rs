@@ -209,6 +209,21 @@ fn toolbar(
         "clear-learned",
         Message::RequestClearLearned,
     )?;
+    let check = Button::new(tr("learned.check_user_words"))
+        .disabled(empty)
+        .build(ui, theme, "check-user-words", Message::CheckUserWords)?;
+    let mut actions = vec![import, export, check, clear];
+    if settings.misread_checked && !settings.misread_indices.is_empty() {
+        let label = tr_args(
+            "learned.purge_misread",
+            &[("n", &group_digits(settings.misread_indices.len() as u64))],
+        );
+        actions.push(
+            Button::new(&label)
+                .primary()
+                .build(ui, theme, "purge-misread", Message::PurgeUserWords)?,
+        );
+    }
     let tools: Vec<NodeId> = std::iter::once(kind_picker).chain(search).collect();
     CommandBar::new(
         selected_count,
@@ -224,7 +239,7 @@ fn toolbar(
     .build(
         ui,
         theme,
-        &[import, export, clear],
+        &actions,
         &tools,
         None,
         Message::LearnedTable(TableEvent::DeleteSelected),

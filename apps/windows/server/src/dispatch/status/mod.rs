@@ -108,6 +108,10 @@ impl Router {
                 tracing::debug!("opening symbol panel from status/menu");
                 self.open_panel_for(self.mode_session);
             }
+            StatusEvent::ToggleVoice => {
+                self.status.toggle_voice();
+                return;
+            }
             StatusEvent::OpenSettings => {
                 self.status.open_settings();
                 return;
@@ -227,6 +231,8 @@ impl Router {
                     appearance: self.config.appearance,
                     anchor: self.config.status_pos,
                     size: self.config.status_size,
+                    style: self.config.status_style,
+                    cat_size: self.config.status_cat_size,
                     mode: self.input_mode(),
                 });
             }
