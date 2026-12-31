@@ -172,5 +172,5 @@ Write-Host "用 $iscc" -ForegroundColor Cyan
 & $iscc "/DAppVersion=$Version" "/DAppVersionNumeric=$VersionNumeric" $Iss
 if ($LASTEXITCODE -ne 0) { throw "iscc 失败（退出码 $LASTEXITCODE）" }
 
-$out = Join-Path $Repo "target\installer\qingjian-$Version-windows-x86_64-setup.exe"
+$out = Join-Path $Repo "target\installer\hspinput-$Version-windows-x86_64-setup.exe"
 Write-Host "完成：$out" -ForegroundColor Green

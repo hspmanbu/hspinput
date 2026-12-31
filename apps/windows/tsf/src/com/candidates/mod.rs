@@ -39,7 +39,7 @@ use super::log::log;
 use super::service::SharedClient;
 use super::window_class::WindowClass;
 
-const CLASS_NAME: PCWSTR = w!("QingjianTsfCandidateWindow");
+const CLASS_NAME: PCWSTR = w!("HspinputTsfCandidateWindow");
 static CLASS: WindowClass = WindowClass::new();
 
 /// 系统界面宿主的进程名白名单（小写）：开始屏幕 / 任务栏搜索 / Shell 浮层。
@@ -237,7 +237,7 @@ impl CandidateWindow {
             CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 CLASS_NAME,
-                w!("青简候选"),
+                w!("H输入候选"),
                 WS_POPUP,
                 0,
                 0,

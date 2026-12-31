@@ -1,23 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自适应图标的前景：隶意「青」，长横用点睛色，与 assets/icon/windows/app.svg 同一字形，缩进 108dp 画布的 66dp 安全圈（底色是 launcher_background）。 -->
+<!-- 自适应图标前景：极简几何字母 H + 键帽轮廓，缩进 108dp 画布安全圈（底色见 launcher_background）。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
     <group
-        android:scaleX="0.78"
-        android:scaleY="0.78"
-        android:translateX="117.3"
-        android:translateY="97.8">
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="60" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M512 214V470" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M408 300H616" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M366 384H658" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="60" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M382 556V736Q382 802 322 818" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="60" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M382 556H642V772Q642 812 596 812" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="50" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M382 640H642" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="50" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M382 724H642" />
-        <path android:fillColor="#A9D98B" android:pathData="M262.0 440.9L578.9 444.4C654.6 444.4 715.8 428.1 778.1 387.3C790.9 381.5 797.9 393.1 788.6 404.8C753.6 452.5 710.0 507.3 631.3 506.1C584.8 504.9 549.8 499.1 514.9 499.1L262.0 499.1Z" />
-        <path android:fillColor="#A9D98B" android:pathData="M232.9 471.2a31.4 31.4 0 1 0 62.9 0a31.4 31.4 0 1 0 -62.9 0Z" />
+        android:scaleX="0.62"
+        android:scaleY="0.62"
+        android:translateX="194.56"
+        android:translateY="194.56">
+        <path
+            android:fillColor="#063F3B"
+            android:pathData="M312,168 H712 A168,168 0 0 1 880,336 V728 A168,168 0 0 1 712,896 H312 A168,168 0 0 1 144,728 V336 A168,168 0 0 1 312,168 Z" />
+        <path
+            android:fillColor="#189E91"
+            android:strokeColor="#FFFFFF"
+            android:strokeAlpha="0.32"
+            android:strokeWidth="10"
+            android:pathData="M312,128 H712 A168,168 0 0 1 880,296 V672 A168,168 0 0 1 712,840 H312 A168,168 0 0 1 144,672 V296 A168,168 0 0 1 312,128 Z" />
+        <path
+            android:fillColor="#99F6E4"
+            android:pathData="M360,432 H664 V536 H360 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M356,272 H364 A52,52 0 0 1 416,324 V644 A52,52 0 0 1 364,696 H356 A52,52 0 0 1 304,644 V324 A52,52 0 0 1 356,272 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M660,272 H668 A52,52 0 0 1 720,324 V644 A52,52 0 0 1 668,696 H660 A52,52 0 0 1 608,644 V324 A52,52 0 0 1 660,272 Z" />
     </group>
 </vector>

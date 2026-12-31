@@ -15,7 +15,7 @@ use qingjian_platform::protocol::Frame;
 use crate::com::ModuleLock;
 
 /// 这类 UI 元素的 GUID（`ITfUIElement::GetGUID`）。
-const GUID_CANDIDATE_LIST: GUID = GUID::from_u128(0x3db2ddc0_ce7a_49a1_a29f_79de15f52eb5);
+const GUID_CANDIDATE_LIST: GUID = GUID::from_u128(0x78dc1023_0078_440c_80c8_a1fbba8f23e6);
 
 /// 一段组句的候选列表。线上帧只带当前页，所以对应用来说整个列表就是这一页：只有一页、当前是第 0 页。
 #[implement(ITfCandidateListUIElement)]
@@ -77,7 +77,7 @@ impl CandidateElement {
 
 impl ITfUIElement_Impl for CandidateElement_Impl {
     fn GetDescription(&self) -> Result<BSTR> {
-        Ok(BSTR::from("青简候选"))
+        Ok(BSTR::from("H输入候选"))
     }
 
     fn GetGUID(&self) -> Result<GUID> {

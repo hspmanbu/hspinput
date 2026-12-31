@@ -1,0 +1,149 @@
+# 自用 Fork 专用的 Windows 与 Android 构建工作流（不依赖官方签名私钥、macOS 公证或官网 token）。
+# 触发方式：手动点击 Run workflow，或推送 `self-v*` 标签。
+name: build-self
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['self-v*']
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      QINGJIAN_UIACCESS: '0'
+      PYTHON: python
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.0
+          targets: i686-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Fetch product data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/release/data-fetch.sh --platform windows
+          ls -la data/generated
+
+      - name: Install Inno Setup 7.1.0
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe'
+          $expected = '0362a383ed217d4c4239b5933866dd96d3eb2102737da92f80f6057a4b40df2f'
+          $exe = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -Uri $url -OutFile $exe
+          $actual = (Get-FileHash -Path $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Inno Setup SHA-256 mismatch: $actual" }
+          Start-Process -FilePath $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait
+          & "${env:ProgramFiles}\Inno Setup 7\ISCC.exe" --version
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File apps\windows\installer\build.ps1
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hspinput-windows-setup
+          path: target/installer/hspinput-*-windows-x86_64-setup.exe
+          if-no-files-found: error
+
+      - name: Upload to release on tag
+        if: startsWith(github.ref, 'refs/tags/self-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "H输入 $GITHUB_REF_NAME" --notes "自用构建（Windows + Android）"
+          gh release upload "$GITHUB_REF_NAME" target/installer/hspinput-*-windows-x86_64-setup.exe --clobber
+
+  android:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      NDK_VERSION: 29.0.13599879
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Use JDK 21
+        run: |
+          if [[ ! -d "${JAVA_HOME_21_X64:-}" ]]; then
+            echo "missing JAVA_HOME_21_X64" >&2
+            exit 1
+          fi
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - name: Install NDK and cargo-ndk
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-36" > /dev/null
+          cargo install cargo-ndk --version 4.1.2 --locked
+          echo "sdk.dir=$ANDROID_HOME" > apps/android/local.properties
+
+      - name: Fetch product data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/release/data-fetch.sh --platform android
+          ls -la data/generated
+
+      - name: Build Android APK (signed if keystore secret is configured, otherwise debug)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HSPINPUT_ANDROID_KEYSTORE }}
+          QINGJIAN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.HSPINPUT_ANDROID_KEYSTORE_PASSWORD }}
+          QINGJIAN_ANDROID_KEY_ALIAS: ${{ secrets.HSPINPUT_ANDROID_KEY_ALIAS }}
+          QINGJIAN_ANDROID_KEY_PASSWORD: ${{ secrets.HSPINPUT_ANDROID_KEY_PASSWORD }}
+        run: |
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          mkdir -p target/android-package
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            export QINGJIAN_ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$QINGJIAN_ANDROID_KEYSTORE"
+            (cd apps/android && ./gradlew assembleRelease --no-daemon --console=plain)
+            rm -f "$QINGJIAN_ANDROID_KEYSTORE"
+            cp apps/android/app/build/outputs/apk/release/app-release.apk "target/android-package/hspinput-${SHORT_SHA}-android-arm64.apk"
+          else
+            (cd apps/android && ./gradlew assembleDebug --no-daemon --console=plain)
+            cp apps/android/app/build/outputs/apk/debug/app-debug.apk "target/android-package/hspinput-${SHORT_SHA}-android-arm64-debug.apk"
+          fi
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hspinput-android-apk
+          path: target/android-package/*.apk
+          if-no-files-found: error
+
+      - name: Upload to release on tag
+        if: startsWith(github.ref, 'refs/tags/self-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "H输入 $GITHUB_REF_NAME" --notes "自用构建（Windows + Android）"
+          gh release upload "$GITHUB_REF_NAME" target/android-package/*.apk --clobber

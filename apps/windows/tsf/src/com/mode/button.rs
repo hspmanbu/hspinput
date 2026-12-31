@@ -47,7 +47,7 @@ impl ITfLangBarItem_Impl for ModeButton_Impl {
         info.dwStyle = TF_LBI_STYLE_BTN_BUTTON;
         info.ulSort = 0;
         info.szDescription.fill(0);
-        let desc: Vec<u16> = "青简中英模式".encode_utf16().collect();
+        let desc: Vec<u16> = "H输入中英模式".encode_utf16().collect();
         let n = desc.len().min(info.szDescription.len().saturating_sub(1));
         info.szDescription[..n].copy_from_slice(&desc[..n]);
         Ok(())

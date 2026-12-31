@@ -20,7 +20,8 @@ pub struct UpdateConfig {
 impl Default for UpdateConfig {
     fn default() -> Self {
         Self {
-            check: true,
+            // 自用分支默认关闭官方更新检查，避免覆盖自用版本。
+            check: false,
             channel: UpdateChannel::default(),
         }
     }

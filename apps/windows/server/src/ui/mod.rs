@@ -186,18 +186,18 @@ impl StatusSink for UiHandle {
     }
 
     fn open_legacy_settings(&self) {
-        launch_sibling("qingjian-settings-legacy.exe", &[]);
+        launch_sibling("hspinput-settings-legacy.exe", &[]);
     }
 
     /// 设置的「关于」页能直接下载安装。
     fn open_download(&self) {
-        launch_sibling("qingjian-settings.exe", &["--page", "about"]);
+        launch_sibling("hspinput-settings.exe", &["--page", "about"]);
     }
 }
 
 /// 起与本 exe 同目录的设置程序。
 pub(crate) fn open_settings() {
-    launch_sibling("qingjian-settings.exe", &[]);
+    launch_sibling("hspinput-settings.exe", &[]);
 }
 
 /// 起与本 exe 同目录的程序。设置程序已开时由新实例把它带到前台，得先把前台权让出去。

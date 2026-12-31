@@ -13,31 +13,31 @@ use std::path::PathBuf;
 
 use crate::UserDirs;
 
-/// 用户数据目录 `%APPDATA%\Qingjian`。
+/// 用户数据目录 `%APPDATA%\hspinput`。
 pub fn user_dir() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|base| PathBuf::from(base).join("Qingjian"))
+    std::env::var_os("APPDATA").map(|base| PathBuf::from(base).join("hspinput"))
 }
 
-/// 用户目录的分类布局：用户产生的在 `%APPDATA%\Qingjian`，剪贴板、下载与缓存在 `%LOCALAPPDATA%\Qingjian`（拿不到就也放漫游目录）。
+/// 用户目录的分类布局：用户产生的在 `%APPDATA%\hspinput`，剪贴板、下载与缓存在 `%LOCALAPPDATA%\hspinput`（拿不到就也放漫游目录）。
 pub fn user_dirs() -> Option<UserDirs> {
     let root = user_dir()?;
     let local = std::env::var_os("LOCALAPPDATA")
-        .map(|base| PathBuf::from(base).join("Qingjian"))
+        .map(|base| PathBuf::from(base).join("hspinput"))
         .unwrap_or_else(|| root.clone());
     Some(UserDirs::new(root, local))
 }
 
-/// 配置文件 `%APPDATA%\Qingjian\config.toml`。
+/// 配置文件 `%APPDATA%\hspinput\config.toml`。
 pub fn config_path() -> Option<PathBuf> {
     user_dir().map(|dir| dir.join("config.toml"))
 }
 
-/// 用户主题目录 `%APPDATA%\Qingjian\custom\themes`，一个主题一个子目录（`<id>\theme.json`），不负责创建。
+/// 用户主题目录 `%APPDATA%\hspinput\custom\themes`，一个主题一个子目录（`<id>\theme.json`），不负责创建。
 pub fn themes_dir() -> Option<PathBuf> {
     user_dirs().map(|dirs| dirs.themes())
 }
 
-/// 运行日志目录 `%LOCALAPPDATA%\Qingjian\logs`，不负责创建。
+/// 运行日志目录 `%LOCALAPPDATA%\hspinput\logs`，不负责创建。
 pub fn log_dir() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("Qingjian").join("logs"))
+    std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("hspinput").join("logs"))
 }

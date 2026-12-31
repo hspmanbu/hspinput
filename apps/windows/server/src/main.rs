@@ -130,7 +130,7 @@ fn theme_preview(dir: Option<String>) -> i32 {
     attach_parent_console();
     let Some(dir) = dir else {
         eprintln!(
-            "用法：qingjian-server {} <主题目录>",
+            "用法：hspinput-server {} <主题目录>",
             qingjian_render::preview::FLAG
         );
         return 2;
@@ -176,7 +176,7 @@ fn main() -> ExitCode {
     tracing::info!(pid = std::process::id(), "Server process started");
     #[cfg(windows)]
     let Some(_instance) = qingjian_windows_server::ipc::instance::Instance::acquire() else {
-        tracing::info!("another qingjian-server is already running, exiting");
+        tracing::info!("another hspinput-server is already running, exiting");
         return ExitCode::SUCCESS;
     };
     match template {
@@ -368,7 +368,7 @@ fn main() -> ExitCode {
         model = config.model.name.key(),
         model_enabled = config.model.enabled,
         sessions = router.session_count(),
-        "Qingjian Windows Server ready"
+        "hspinput Windows Server ready"
     );
 
     #[cfg(windows)]

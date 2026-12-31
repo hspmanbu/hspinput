@@ -19,7 +19,7 @@ use super::StatusEvents;
 use super::window_class::WindowClass;
 use crate::dispatch::{IndicatorMenu, StatusEvent};
 
-const CLASS_NAME: PCWSTR = w!("QingjianIndicatorMenuHost");
+const CLASS_NAME: PCWSTR = w!("HspinputIndicatorMenuHost");
 static CLASS: WindowClass = WindowClass::new();
 
 /// 当前弹着菜单的助手窗口句柄；再次右键时发 `WM_CANCELMODE` 关掉旧菜单，避免叠出两层。
@@ -66,7 +66,7 @@ fn track(state: &IndicatorMenu) -> Option<StatusEvent> {
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
             CLASS_NAME,
-            w!("青简任务栏菜单"),
+            w!("H输入任务栏菜单"),
             WS_POPUP,
             state.point.0,
             state.point.1,

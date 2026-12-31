@@ -21,7 +21,7 @@ use super::super::layered;
 use super::super::window_class::WindowClass;
 use crate::dispatch::{KeyHintContent, KeyHintView};
 
-const CLASS_NAME: PCWSTR = w!("QingjianKeyHintWindow");
+const CLASS_NAME: PCWSTR = w!("HspinputKeyHintWindow");
 static CLASS: WindowClass = WindowClass::new();
 
 pub(super) struct KeyHintWindow {
@@ -55,7 +55,7 @@ impl KeyHintWindow {
                     | WS_EX_NOACTIVATE
                     | WS_EX_TRANSPARENT,
                 CLASS_NAME,
-                w!("青简键位提示"),
+                w!("H输入键位提示"),
                 WS_POPUP,
                 0,
                 0,

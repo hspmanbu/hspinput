@@ -16,39 +16,39 @@ use qingjian_platform::{Config, KeyCombo, Modifiers};
 use crate::com::log::log;
 
 /// 本保留键的标识，`OnPreservedKey` 按它认。
-pub(crate) const GUID_TRANSLATE: GUID = GUID::from_u128(0x5c0a7b12_3d4e_4f60_8a91_2b3c4d5e6f70);
+pub(crate) const GUID_TRANSLATE: GUID = GUID::from_u128(0xeb233dd1_4a1b_4d4a_8171_efd4aa03d543);
 
 /// 没在组句时打开符号面板翻译组的保留键标识。
 pub(crate) const GUID_TRANSLATE_PANEL: GUID =
-    GUID::from_u128(0x8d3f2a64_71c5_4b9e_a0d2_6e4b1c9f3a85);
+    GUID::from_u128(0x7299f888_2450_4c76_b1f5_3761f01e8e84);
 
-pub(crate) const GUID_PREDICT: GUID = GUID::from_u128(0xe7c13625_b92a_48f0_9e64_673c0a581bd2);
+pub(crate) const GUID_PREDICT: GUID = GUID::from_u128(0x7266eb04_c8a6_411d_8e17_1a3a3c3303b1);
 
 /// 组句中朗读高亮候选的保留键标识。带 Alt 的组合不经普通击键 sink。
-pub(crate) const GUID_PRONOUNCE: GUID = GUID::from_u128(0x6b2f9c41_8d7e_4a35_9c61_2f8a5d0e7b93);
+pub(crate) const GUID_PRONOUNCE: GUID = GUID::from_u128(0x5ccdc1ca_1a55_4a2c_abea_26b0c8663838);
 
 /// Ctrl + Alt + Space 中英切换键的保留键标识。
-pub(crate) const GUID_SWITCH_MODE: GUID = GUID::from_u128(0x2f6b8c51_9a34_4e7d_b2c8_5d1e0f3a7b64);
+pub(crate) const GUID_SWITCH_MODE: GUID = GUID::from_u128(0xf5b46dfe_dc74_44a0_939c_30d7c3d165b3);
 
 /// 可配置的全 / 半角标点切换键。
-pub(crate) const GUID_PUNCTUATION: GUID = GUID::from_u128(0xa8e6eafb_d2c5_4db3_96d4_5bfd6432a0d7);
+pub(crate) const GUID_PUNCTUATION: GUID = GUID::from_u128(0x68e04aff_97df_4a94_ab34_a3ef25f5c18e);
 
 /// 简繁切换保留键标识。
-pub(crate) const GUID_TRADITIONAL: GUID = GUID::from_u128(0x9bd77850_55e8_45cd_aa35_1c02ea349001);
+pub(crate) const GUID_TRADITIONAL: GUID = GUID::from_u128(0xc728a1c2_e988_4522_90b4_ed8555287a5c);
 
 /// 组句中单字模式快捷键的动态保留键标识（只在组句中登记，结束组句立即撤掉）。
-pub(crate) const GUID_SINGLE_CHARS: GUID = GUID::from_u128(0x3a74c910_6d2b_4f81_9c52_8e14b7a3d201);
+pub(crate) const GUID_SINGLE_CHARS: GUID = GUID::from_u128(0x500b4d85_d43c_4b34_b15e_f79918dd7b2d);
 
 /// 组句中按词跳快捷键的动态保留键标识（只在组句中登记，结束组句立即撤掉）。
-pub(crate) const GUID_NEXT_WORD: GUID = GUID::from_u128(0x3a74c910_6d2b_4f81_9c52_8e14b7a3d202);
+pub(crate) const GUID_NEXT_WORD: GUID = GUID::from_u128(0xe8b17b39_1237_4a33_9ce0_460ff32e5974);
 
 /// 刚补完一对空成对符号时的瞬态退格保留键标识（仅在刚补完一对空括号时登记，下一键或退格命中立即撤掉）：
 /// 系统自带的记事本这类宿主在没组句时不把 `VK_BACK` 送到 `OnTestKeyDown`，靠瞬态保留键在放行退格前顺带删掉补上的右半边。
 pub(crate) const GUID_PAIR_BACKSPACE: GUID =
-    GUID::from_u128(0x3a74c910_6d2b_4f81_9c52_8e14b7a3d203);
+    GUID::from_u128(0x279d49ee_32fe_43c3_9908_e7dd3cf040c1);
 
 /// 组句中按音节首字母跳光标的 26 个动态保留键基址（`+ 0` = `'a'` .. `+ 25` = `'z'`）。
-const SYLLABLE_JUMP_GUID_BASE: u128 = 0x74d1_9b30_4e6a_4c82_9f10_52a8_6c3e_0100;
+const SYLLABLE_JUMP_GUID_BASE: u128 = 0xbdbb_9b8b_c00a_49ee_8d79_eb4b_3313_c800;
 
 /// 第 `index`（`0..26`）个小写字母对应的按音节首字母跳转保留键 GUID。
 pub(crate) const fn syllable_jump_guid(index: u8) -> GUID {

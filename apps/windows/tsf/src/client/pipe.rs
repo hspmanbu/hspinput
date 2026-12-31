@@ -27,12 +27,12 @@ const BUSY_RETRIES: u32 = 1;
 pub fn connect_default() -> io::Result<PipeStream> {
     let me = UserSid::current()?;
     let expected = server_exe()
-        .ok_or_else(|| io::Error::other("cannot locate qingjian-server.exe next to the DLL"))?;
+        .ok_or_else(|| io::Error::other("cannot locate hspinput-server.exe next to the DLL"))?;
     let stream = connect(&pipe_name(&me)?)?;
     if !server_is_trusted(HANDLE(stream.as_raw_handle()), &expected, &me) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "the pipe server is not our qingjian-server",
+            "the pipe server is not our hspinput-server",
         ));
     }
     Ok(stream)

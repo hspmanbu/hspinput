@@ -13,7 +13,7 @@ use crate::error::SyncError;
 
 pub use found::Found;
 
-const SERVICE_TYPE: &str = "_qjclip._tcp.local.";
+const SERVICE_TYPE: &str = "_hspclip._tcp.local.";
 
 /// DNS 单个标签最长 63，公钥十六进制有 64 位，实例名只取前 32 位，完整 id 放 TXT。
 const INSTANCE_LENGTH: usize = 32;
@@ -38,7 +38,7 @@ impl Discovery {
     pub fn start(device_id: &str, name: &str, model: &str, port: u16) -> Result<Self, SyncError> {
         let daemon = ServiceDaemon::new().map_err(mdns_error)?;
         let instance = &device_id[..INSTANCE_LENGTH.min(device_id.len())];
-        let host = format!("qj-{instance}.local.");
+        let host = format!("hsp-{instance}.local.");
         let name = truncate(name, MAX_NAME_BYTES);
         let properties = [
             ("id", device_id),

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B5E58"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22B5A6"/>
+      <stop offset="100%" stop-color="#118378"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <!-- 键帽底座厚度 -->
+  <rect x="144" y="168" width="736" height="728" rx="168" fill="#063F3B"/>
+  <!-- 键帽顶面 -->
+  <rect x="144" y="128" width="736" height="712" rx="168" fill="url(#cap)"/>
+  <rect x="149" y="133" width="726" height="702" rx="163" fill="none" stroke="url(#rim)" stroke-width="10"/>
+  <!-- 极简几何 H：先画薄荷横梁，再画纯白竖柱无缝衔接 -->
+  <rect x="356" y="432" width="312" height="104" rx="16" fill="#99F6E4"/>
+  <rect x="304" y="272" width="112" height="424" rx="52" fill="#FFFFFF"/>
+  <rect x="608" y="272" width="112" height="424" rx="52" fill="#FFFFFF"/>
+</svg>

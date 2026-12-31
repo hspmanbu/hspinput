@@ -206,7 +206,7 @@ fn write_flag(window: HWND, key: &str, value: bool) {
 fn settings_program() -> Option<PathBuf> {
     let program = std::env::current_exe()
         .ok()?
-        .with_file_name("qingjian-settings.exe");
+        .with_file_name("hspinput-settings.exe");
     program.is_file().then_some(program)
 }
 
@@ -255,7 +255,7 @@ fn turn_off() {
 fn run(watch: Watch) -> windows::core::Result<()> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = w!("QingjianClipboardListener");
+        let class = w!("HspinputClipboardListener");
         let description = WNDCLASSW {
             lpfnWndProc: Some(procedure),
             hInstance: instance.into(),

@@ -75,7 +75,7 @@ fn sid(text: &str) -> UserSid {
 fn pipe_name_carries_the_user_and_the_logon_session() {
     let me = UserSid::current().unwrap();
     let name = pipe_name(&me).unwrap();
-    let prefix = format!(r"\\.\pipe\qingjian-{}-", me.to_sddl().unwrap());
+    let prefix = format!(r"\\.\pipe\hspinput-{}-", me.to_sddl().unwrap());
     assert!(name.starts_with(&prefix), "{name}");
     assert!(name[prefix.len()..].parse::<u32>().is_ok(), "{name}");
 }

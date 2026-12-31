@@ -5,10 +5,10 @@
 use std::path::PathBuf;
 
 /// 白墨，深色任务栏用；与 DLL 注册时写的是同一份。
-const ICON_DARK_TASKBAR: &[u8] = include_bytes!("../../../tsf/resources/qingjian-mono-dark.ico");
+const ICON_DARK_TASKBAR: &[u8] = include_bytes!("../../../tsf/resources/hspinput-mono-dark.ico");
 
-/// 深绿墨，浅色任务栏用。
-const ICON_LIGHT_TASKBAR: &[u8] = include_bytes!("../../../tsf/resources/qingjian-mono-light.ico");
+/// 深青墨，浅色任务栏用。
+const ICON_LIGHT_TASKBAR: &[u8] = include_bytes!("../../../tsf/resources/hspinput-mono-light.ico");
 
 /// 文件已是当前深浅那版就不动；没注册过（文件不在）也不建，免得卸载后留下孤儿文件。
 pub(super) fn sync() {
@@ -33,7 +33,7 @@ pub(super) fn sync() {
 
 fn path() -> Option<PathBuf> {
     std::env::var_os("ProgramData")
-        .map(|base| PathBuf::from(base).join("Qingjian").join("qingjian.ico"))
+        .map(|base| PathBuf::from(base).join("hspinput").join("hspinput.ico"))
 }
 
 /// 与 DLL 画「中 / 英」图标同一个判断：`SystemUsesLightTheme = 1` 是浅色任务栏，读不到按深色。

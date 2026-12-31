@@ -31,7 +31,7 @@ use super::painter::SharedPainter;
 use super::window_class::WindowClass;
 use crate::dispatch::{PanelFrame, PanelMouse};
 
-const CLASS_NAME: PCWSTR = w!("QingjianSymbolPanel");
+const CLASS_NAME: PCWSTR = w!("HspinputSymbolPanel");
 static CLASS: WindowClass = WindowClass::new();
 
 const HINT: &str = "Tab 换组 · [ ] 换类 · 双击或空格上屏";
@@ -90,7 +90,7 @@ impl PanelWindow {
             CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
                 CLASS_NAME,
-                w!("青简符号面板"),
+                w!("H输入符号面板"),
                 WS_POPUP,
                 0,
                 0,

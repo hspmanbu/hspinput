@@ -11,7 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** 把剪贴板历史里的图片保存到系统相册（`Pictures/Qingjian`）。 */
+/** 把剪贴板历史里的图片保存到系统相册（`Pictures/hspinput`）。 */
 object ClipboardImageSaver {
     sealed class Outcome {
         data object Saved : Outcome()
@@ -24,7 +24,7 @@ object ClipboardImageSaver {
         val mime = ClipboardImageProvider.mimeOf(source.name)
         val ext = ClipboardImageProvider.extensionOf(mime)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val displayName = "Qingjian_${stamp}.${ext}"
+        val displayName = "hspinput_${stamp}.${ext}"
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveWithMediaStore(context, source, displayName, mime)
         } else {
@@ -37,7 +37,7 @@ object ClipboardImageSaver {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Images.Media.MIME_TYPE, mime)
-            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Qingjian")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/hspinput")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -57,7 +57,7 @@ object ClipboardImageSaver {
     @Suppress("DEPRECATION")
     private fun saveLegacy(context: Context, source: File, displayName: String, mime: String): Outcome {
         return try {
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Qingjian")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "hspinput")
             if (!dir.exists() && !dir.mkdirs()) return Outcome.Failed("保存失败，请检查存储权限")
             val target = File(dir, displayName)
             source.copyTo(target, overwrite = true)

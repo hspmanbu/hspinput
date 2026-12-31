@@ -27,11 +27,11 @@ fn default_paths() -> Result<(Option<std::path::PathBuf>, std::path::PathBuf), &
     use std::path::PathBuf;
 
     let config = std::env::var_os("APPDATA")
-        .map(|base| PathBuf::from(base).join("Qingjian").join("config.toml"));
+        .map(|base| PathBuf::from(base).join("hspinput").join("config.toml"));
     let data = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .ok_or("LOCALAPPDATA is not set")?
-        .join("Qingjian");
+        .join("hspinput");
     Ok((config, data.join("clipboard").join("history.db")))
 }
 
@@ -170,7 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             forced_dark,
             acrylic,
         ),
-        WindowOptions::new("Qingjian Clipboard", (420.0, 360.0))
+        WindowOptions::new("hspinput Clipboard", (420.0, 360.0))
             .panel()
             .backdrop(acrylic.then_some(Backdrop::Transient)),
     )?;

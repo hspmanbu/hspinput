@@ -27,7 +27,7 @@ use crate::dispatch::CandidateMenu;
 use crate::ui::layered;
 use crate::ui::window_class::WindowClass;
 
-const CLASS_NAME: PCWSTR = w!("QingjianCandidateMenu");
+const CLASS_NAME: PCWSTR = w!("HspinputCandidateMenu");
 
 /// `TrackMouseEvent` 登记后鼠标离开窗口时来的消息（定义在 `Win32_UI_Controls`，为一个常量不开那个特性）。
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -93,7 +93,7 @@ pub(super) fn install() -> Result<()> {
         CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
             CLASS_NAME,
-            w!("青简候选菜单"),
+            w!("H输入候选菜单"),
             WS_POPUP,
             0,
             0,

@@ -19,7 +19,7 @@ pub use identity::{client_is_same_user, server_is_trusted};
 pub use user_sid::UserSid;
 
 /// 老 DLL 连的固定管道名。升级后没重启的应用里还是老 DLL，Server 过渡期在这上面也服务（见 `docs/plan/todo.md`）。
-pub const LEGACY_PIPE_NAME: &str = r"\\.\pipe\qingjian";
+pub const LEGACY_PIPE_NAME: &str = r"\\.\pipe\hspinput";
 
 /// 老管道的 SDDL：所有者与读写都给本用户，AppContainer 照旧给 `CLIENT_ACCESS`。
 ///
@@ -38,13 +38,13 @@ pub const CLIENT_ACCESS: u32 = FILE_GENERIC_READ.0 | FILE_WRITE_DATA.0;
 /// DLL 打开管道时给 Server 的模拟级别：识别级，Server 能查是谁、不能拿这个身份做事。
 pub const CLIENT_QOS: u32 = SECURITY_IDENTIFICATION.0;
 
-/// 当前用户、当前登录会话的管道名：`\\.\pipe\qingjian-<SID>-<会话号>`。Server 与 DLL 各按自己的令牌算，
+/// 当前用户、当前登录会话的管道名：`\\.\pipe\hspinput-<SID>-<会话号>`。Server 与 DLL 各按自己的令牌算，
 /// 同一用户同一会话必然同名。
 pub fn pipe_name(user: &UserSid) -> io::Result<String> {
     let mut session = 0u32;
     unsafe { ProcessIdToSessionId(GetCurrentProcessId(), &mut session) }
         .map_err(io::Error::other)?;
-    Ok(format!(r"\\.\pipe\qingjian-{}-{session}", user.to_sddl()?))
+    Ok(format!(r"\\.\pipe\hspinput-{}-{session}", user.to_sddl()?))
 }
 
 /// 管道的 SDDL：所有者写明是本用户，本用户全权（Server 要建后续实例）；AppContainer 只给 [`CLIENT_ACCESS`]。

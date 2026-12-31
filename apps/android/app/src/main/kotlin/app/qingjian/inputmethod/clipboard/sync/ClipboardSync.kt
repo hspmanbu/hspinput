@@ -128,7 +128,7 @@ object ClipboardSync {
             runCatching {
                 val manager = context.getSystemService(ClipboardManager::class.java) ?: return@runCatching
                 val current = if (again) manager.primaryClip?.getItemAt(0)?.text?.toString() else null
-                if (current != text) manager.setPrimaryClip(ClipData.newPlainText("Qingjian", text))
+                if (current != text) manager.setPrimaryClip(ClipData.newPlainText("hspinput", text))
             }
         }
     }

@@ -46,7 +46,7 @@ android {
     ndkVersion = "29.0.13599879"
 
     defaultConfig {
-        applicationId = "app.qingjian.inputmethod"
+        applicationId = "app.hspinput.inputmethod"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode

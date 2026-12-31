@@ -9,15 +9,15 @@ use std::path::PathBuf;
 use crate::com::mode::taskbar_is_light;
 
 /// 白墨，深色任务栏用。
-const ICON_DARK_TASKBAR: &[u8] = include_bytes!("../../../resources/qingjian-mono-dark.ico");
+const ICON_DARK_TASKBAR: &[u8] = include_bytes!("../../../resources/hspinput-mono-dark.ico");
 
-/// 深绿墨，浅色任务栏用。
-const ICON_LIGHT_TASKBAR: &[u8] = include_bytes!("../../../resources/qingjian-mono-light.ico");
+/// 深青墨，浅色任务栏用。
+const ICON_LIGHT_TASKBAR: &[u8] = include_bytes!("../../../resources/hspinput-mono-light.ico");
 
-/// `%ProgramData%\Qingjian\qingjian.ico`。注册是机器级的，别的用户也要能读到，所以不能放用户目录。
+/// `%ProgramData%\hspinput\hspinput.ico`。注册是机器级的，别的用户也要能读到，所以不能放用户目录。
 fn path() -> Option<PathBuf> {
     std::env::var_os("ProgramData")
-        .map(|base| PathBuf::from(base).join("Qingjian").join("qingjian.ico"))
+        .map(|base| PathBuf::from(base).join("hspinput").join("hspinput.ico"))
 }
 
 /// 写不了返回 `None`，调用方注册成无图标。

@@ -114,7 +114,7 @@ class NsdDiscovery(context: Context, private val deviceId: String) {
     }
 
     private companion object {
-        const val SERVICE_TYPE = "_qjclip._tcp"
+        const val SERVICE_TYPE = "_hspclip._tcp"
         const val INSTANCE_LENGTH = 32
         const val PROTOCOL_VERSION = "1"
     }

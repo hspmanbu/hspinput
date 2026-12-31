@@ -218,7 +218,7 @@ mod host {
                     press(if shift { &[0x10] } else { &[] }, key);
                     rest = &rest[c.len_utf8()..];
                 }
-                let shown = FindWindowW(w!("QingjianCandidateWindow"), None)
+                let shown = FindWindowW(w!("HspinputCandidateWindow"), None)
                     .is_ok_and(|window| IsWindowVisible(window).as_bool());
                 if shown != window_shown {
                     window_shown = shown;

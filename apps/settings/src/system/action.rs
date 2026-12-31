@@ -6,9 +6,9 @@ use std::process::Command;
 use crate::i18n::{tr, tr_args};
 use crate::system::{paths, system_info};
 
-pub const WEBSITE_URL: &str = "https://qingjian.app";
+pub const WEBSITE_URL: &str = "https://github.com/hspmanbu/hspinput";
 
-pub const REPOSITORY_URL: &str = "https://github.com/qingjian-team";
+pub const REPOSITORY_URL: &str = "https://github.com/hspmanbu/hspinput";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -146,7 +146,7 @@ fn export_logs(config: &Path) -> Result<PathBuf, String> {
     // 共享临时目录里的固定名会被别人抢先建成目录或符号链接，把我们写的东西导到他那儿去；
     // 每次换一个唯一名字，用完就删。
     let staging = std::env::temp_dir().join(format!(
-        "qingjian-export-{}-{}",
+        "hspinput-export-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -175,7 +175,7 @@ fn export_logs(config: &Path) -> Result<PathBuf, String> {
         files.push(system);
     }
     let desktop = desktop().ok_or(tr("action.no_desktop"))?;
-    let zip = desktop.join(format!("qingjian-logs-{}.zip", today()));
+    let zip = desktop.join(format!("hspinput-logs-{}.zip", today()));
     let _ = std::fs::remove_file(&zip);
     // Windows 10 起自带 bsdtar，`-a` 按扩展名出 zip；macOS 与 Linux 用 zip
     let status = if cfg!(windows) {
@@ -229,7 +229,7 @@ fn today() -> String {
 /// 剪贴板程序：Windows 与设置程序同目录；macOS 是输入法包里另一个 .app，与设置程序的 .app 同在 `Contents/Applications/`。
 #[cfg(not(target_os = "macos"))]
 fn clipboard_program(settings: &std::path::Path) -> std::path::PathBuf {
-    settings.with_file_name("qingjian-clipboard.exe")
+    settings.with_file_name("hspinput-clipboard.exe")
 }
 
 #[cfg(target_os = "macos")]
