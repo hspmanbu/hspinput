@@ -28,6 +28,7 @@ mod shared;
 mod stage;
 mod target;
 pub mod themes;
+pub mod webdav;
 
 pub use author::{Author, is_safe_link};
 pub use downloads::Downloads;

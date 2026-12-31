@@ -120,12 +120,22 @@ class ClipboardSyncActivity : PageActivity(), ClipboardSync.Listener {
                     ui.row(
                         "文件保存权限",
                         if (hasStoragePerm) "已授权（保存至 /Download/hspinput）" else "点击授予（Android 11+ 为所有文件访问权限）",
-                    ) {
-                        StoragePermissionActivity.request(this) { rebuild() }
+                    ).apply {
+                        background = ui.pressable()
+                        setOnClickListener { StoragePermissionActivity.request(this@ClipboardSyncActivity) { rebuild() } }
                     },
                 ),
             ),
             ui.group("收到的文件（点击保存时流式拉取）", fileRows.ifEmpty { listOf(empty("暂无同步文件")) }),
+            ui.group(
+                "跨端加密同步",
+                listOf(
+                    ui.row("WebDAV 加密同步", "支持 HTTP、独立密码加密、多档定时与词库/配置互通").apply {
+                        background = ui.pressable()
+                        setOnClickListener { startActivity(android.content.Intent(this@ClipboardSyncActivity, WebdavSettingsActivity::class.java)) }
+                    },
+                ),
+            ),
             ui.group(
                 getString(R.string.sync_this_device),
                 listOf(
@@ -249,24 +259,31 @@ class ClipboardSyncActivity : PageActivity(), ClipboardSync.Listener {
                 val name = f.optString("name", "file")
                 val saved = f.optString("saved_path")
                 val sub = if (saved.isNotEmpty()) "$sizeLabel · 已保存" else "$sizeLabel · 点击保存至 /Download/hspinput"
-                rows += ui.row(name, sub) {
-                    if (saved.isNotEmpty() && java.io.File(saved).isFile) {
-                        ClipboardFileSaver.share(this, java.io.File(saved))
-                    } else {
-                        saveSingleFile(sourcePeer, recordId, 0, name, f.optLong("size", 0L), f.optString("sha256"))
+                rows += ui.row(name, sub).apply {
+                    background = ui.pressable()
+                    setOnClickListener {
+                        if (saved.isNotEmpty() && java.io.File(saved).isFile) {
+                            ClipboardFileSaver.share(this@ClipboardSyncActivity, java.io.File(saved))
+                        } else {
+                            saveSingleFile(sourcePeer, recordId, 0, name, f.optLong("size", 0L), f.optString("sha256"))
+                        }
                     }
                 }
             } else {
                 val expanded = recordId in expandedRecords
                 val title = "${files.length()} 个文件 · $sizeLabel"
                 val sub = if (expanded) "点击收起" else "点击展开查看并逐个保存"
-                rows += ui.row(title, sub) {
-                    if (expanded) expandedRecords.remove(recordId) else expandedRecords.add(recordId)
-                    rebuild()
+                rows += ui.row(title, sub).apply {
+                    background = ui.pressable()
+                    setOnClickListener {
+                        if (expanded) expandedRecords.remove(recordId) else expandedRecords.add(recordId)
+                        rebuild()
+                    }
                 }
                 if (expanded) {
-                    rows += ui.row("全部保存（${files.length()} 个文件）", "依次流式保存至 /Download/hspinput") {
-                        saveAllFiles(sourcePeer, recordId, files)
+                    rows += ui.row("全部保存（${files.length()} 个文件）", "依次流式保存至 /Download/hspinput").apply {
+                        background = ui.pressable()
+                        setOnClickListener { saveAllFiles(sourcePeer, recordId, files) }
                     }
                     for (j in 0 until files.length()) {
                         val f = files.getJSONObject(j)
@@ -274,11 +291,14 @@ class ClipboardSyncActivity : PageActivity(), ClipboardSync.Listener {
                         val fSize = f.optLong("size", 0L)
                         val saved = f.optString("saved_path")
                         val fSub = if (saved.isNotEmpty()) "${ClipboardFileSaver.formatSize(fSize)} · 已保存" else "${ClipboardFileSaver.formatSize(fSize)} · 点击保存"
-                        rows += ui.row("  $name", fSub) {
-                            if (saved.isNotEmpty() && java.io.File(saved).isFile) {
-                                ClipboardFileSaver.share(this, java.io.File(saved))
-                            } else {
-                                saveSingleFile(sourcePeer, recordId, j, name, fSize, f.optString("sha256"))
+                        rows += ui.row("  $name", fSub).apply {
+                            background = ui.pressable()
+                            setOnClickListener {
+                                if (saved.isNotEmpty() && java.io.File(saved).isFile) {
+                                    ClipboardFileSaver.share(this@ClipboardSyncActivity, java.io.File(saved))
+                                } else {
+                                    saveSingleFile(sourcePeer, recordId, j, name, fSize, f.optString("sha256"))
+                                }
                             }
                         }
                     }

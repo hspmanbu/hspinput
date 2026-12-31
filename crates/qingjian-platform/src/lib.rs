@@ -39,7 +39,7 @@ pub use config::{
     LocalModel, LocalModelConfig, LogLevel, MAX_PAGE_SIZE, ModelFilesStamp, Modifiers, NumpadDigit,
     QuickSelectKeys, Scheme, ShiftLetter, ShortcutConfig, StatusBarConfig, StatusBarStyle,
     SwitchKey, SwitchKeys, ThirdInputMethod, UI_LANGUAGE_DEFAULT, UI_LANGUAGE_SYSTEM,
-    UpdateChannel, UpdateConfig, ZhiyiTier, blocked_words_path, chinese_gloss_path,
+    UpdateChannel, UpdateConfig, WEBDAV_INTERVAL_MINUTES, WebdavConfig, ZhiyiTier, blocked_words_path, chinese_gloss_path,
     clear_chinese_glossary, export_phrases, export_phrases_tsv, export_settings,
     format_blocked_words, import_chinese_glossary, import_phrases, import_settings,
     load_blocked_words, load_chinese_glossary, load_phrases, model_dir_stamp, parse_blocked_words,

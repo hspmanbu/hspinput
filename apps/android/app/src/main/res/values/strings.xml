@@ -475,6 +475,14 @@
     <string name="sync_next">下一步</string>
     <string name="sync_pair_action">配对</string>
     <string name="game_link_note">横屏打字时换成半透明的悬浮小键盘</string>
+    <string name="page_webdav_sync">WebDAV 加密同步</string>
+    <string name="webdav_intro">支持 HTTP 与 HTTPS；使用独立同步密码进行 ChaCha20-Poly1305 端到端加密，密码与同步密码仅存于本机 Keystore。</string>
+    <string name="webdav_url">服务器地址</string>
+    <string name="webdav_folder">远端目录</string>
+    <string name="webdav_user">用户名</string>
+    <string name="webdav_password">WebDAV 密码</string>
+    <string name="webdav_sync_password">独立同步密码</string>
+    <string name="webdav_interval">定时间隔</string>
     <string name="export_short_note">学过的词、生词本、统计和常用语打包成一个 zip，不含剪贴板和导入的词库</string>
     <string name="logs_export_short_note">日志、设置和机型信息打包成一个文件，反馈问题时附上；不含密钥</string>
     <string name="key_cleared">已清除密钥</string>

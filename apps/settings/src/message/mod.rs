@@ -210,6 +210,8 @@ pub enum Message {
     SyncCancelPairing,
     SyncJoinPairing,
     SyncUnpair(String),
+    /// 立即执行一次加密 WebDAV 同步。
+    WebdavSyncNow,
     /// 点了 ⓘ、「了解更多」或页面的帮助：打开这个网址（官网文档的一段）。
     OpenDoc(String),
     Quit,

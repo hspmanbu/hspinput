@@ -37,11 +37,17 @@ pub enum FieldId {
     SyncDeviceName,
     SyncPairAddress,
     SyncPairCode,
+    /// WebDAV 服务器地址、用户名、目录、密码、独立同步密码。
+    WebdavUrl,
+    WebdavUser,
+    WebdavFolder,
+    WebdavPassword,
+    WebdavSyncPassword,
 }
 
 impl FieldId {
     /// 启动时自动初始化的输入框（弹窗与行内编辑字段随编辑生命周期创建与销毁）。
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 18] = [
         Self::BaseUrl,
         Self::Model,
         Self::ApiKey,
@@ -55,6 +61,11 @@ impl FieldId {
         Self::SyncDeviceName,
         Self::SyncPairAddress,
         Self::SyncPairCode,
+        Self::WebdavUrl,
+        Self::WebdavUser,
+        Self::WebdavFolder,
+        Self::WebdavPassword,
+        Self::WebdavSyncPassword,
     ];
 
     /// 配置文件里的键（[`Self::HalfWidthSymbols`] 在 `[general]`，[`Self::FuzzyCustom`] 在 `[fuzzy]`，其余在 `[predict]`）。
@@ -81,6 +92,11 @@ impl FieldId {
             Self::SyncDeviceName => "device_name",
             Self::SyncPairAddress => "sync-pair-address",
             Self::SyncPairCode => "sync-pair-code",
+            Self::WebdavUrl => "url",
+            Self::WebdavUser => "username",
+            Self::WebdavFolder => "folder",
+            Self::WebdavPassword => "webdav-password",
+            Self::WebdavSyncPassword => "webdav-sync-password",
         }
     }
 }

@@ -16,6 +16,7 @@ qingjian-core.workspace = true
 qingjian-format.workspace = true
 qingjian-translate.workspace = true
 reqwest.workspace = true
+ring = "0.17"
 rustls = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

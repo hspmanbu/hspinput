@@ -543,6 +543,15 @@ impl App for Settings {
                     device_id,
                 });
             }
+            Message::WebdavSyncNow => {
+                match self
+                    .webdav_job
+                    .start(&self.path, &self.config.webdav, self.waker.clone())
+                {
+                    Ok(()) => self.notice = Some(("webdav", "正在加密同步…".to_owned())),
+                    Err(err) => self.notice = Some(("webdav", err)),
+                }
+            }
             Message::OpenDoc(url) => {
                 if let Err(error) = action::open(&url) {
                     tracing::warn!(%error, url, "打开文档失败");

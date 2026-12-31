@@ -19,6 +19,7 @@ mod swipe;
 mod text;
 mod theme;
 mod voice;
+mod webdav;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};

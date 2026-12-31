@@ -271,6 +271,9 @@ pub struct Settings {
 
     /// 同步页最近一次 IPC 错误提示。
     pub clip_sync_error: Option<String>,
+
+    /// 后台 WebDAV 加密同步任务。
+    pub webdav_job: crate::jobs::webdav_sync::WebdavJob,
 }
 
 #[cfg(windows)]
@@ -423,10 +426,15 @@ impl Settings {
             ctrl_space: system_ctrl_space(),
             clip_sync: crate::jobs::clip_sync_ctl::ClipCtlSnapshot::default(),
             clip_sync_error: None,
+            webdav_job: crate::jobs::webdav_sync::WebdavJob::default(),
         }
         .with_fields();
         settings.sync_translation_branch();
         settings
+    }
+
+    pub fn config_path(&self) -> &std::path::Path {
+        &self.path
     }
 
     /// 分配一个新的跨帧稳定表格行 id。

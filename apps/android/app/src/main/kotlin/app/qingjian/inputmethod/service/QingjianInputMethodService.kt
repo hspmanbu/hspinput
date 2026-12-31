@@ -358,6 +358,7 @@ class QingjianInputMethodService :
         // 进程可能刚被系统杀过又拉起，或开关刚改过；顺便补一轮
         ClipboardSync.apply(this)
         ClipboardSync.changed()
+        app.qingjian.inputmethod.clipboard.sync.WebdavSync.maybeAutoSync(this)
     }
 
     /** 系统问「该不该显示键盘」：接着实体键盘时缺省不显示，有时候弹不出来先看这一条。 */

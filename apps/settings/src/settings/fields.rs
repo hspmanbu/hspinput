@@ -32,6 +32,10 @@ impl Settings {
             | FieldId::ThemeSearch => String::new(),
             FieldId::SyncDeviceName => self.config.clipboard.device_name.clone(),
             FieldId::SyncPairAddress | FieldId::SyncPairCode => String::new(),
+            FieldId::WebdavUrl => self.config.webdav.url.clone(),
+            FieldId::WebdavUser => self.config.webdav.username.clone(),
+            FieldId::WebdavFolder => self.config.webdav.folder.clone(),
+            FieldId::WebdavPassword | FieldId::WebdavSyncPassword => String::new(),
             FieldId::PhraseCode
             | FieldId::PhraseWeight
             | FieldId::PhraseComment
@@ -97,6 +101,42 @@ impl Settings {
                 }
             }
             FieldId::SyncPairAddress | FieldId::SyncPairCode => return,
+            FieldId::WebdavUrl | FieldId::WebdavUser | FieldId::WebdavFolder => {
+                let current = match id {
+                    FieldId::WebdavUrl => &self.config.webdav.url,
+                    FieldId::WebdavUser => &self.config.webdav.username,
+                    _ => &self.config.webdav.folder,
+                };
+                if text != *current {
+                    self.write("webdav", id.key(), text);
+                }
+            }
+            FieldId::WebdavPassword => {
+                if !text.is_empty() {
+                    if let Err(err) = crate::jobs::webdav_sync::write_env_secret(
+                        &self.path,
+                        crate::jobs::webdav_sync::ENV_PASSWORD,
+                        &text,
+                    ) {
+                        self.notice = Some(("webdav", err));
+                    } else {
+                        self.notice = Some(("webdav", "WebDAV 密码已保存到本机".to_owned()));
+                    }
+                }
+            }
+            FieldId::WebdavSyncPassword => {
+                if !text.is_empty() {
+                    if let Err(err) = crate::jobs::webdav_sync::write_env_secret(
+                        &self.path,
+                        crate::jobs::webdav_sync::ENV_SYNC_PASSWORD,
+                        &text,
+                    ) {
+                        self.notice = Some(("webdav", err));
+                    } else {
+                        self.notice = Some(("webdav", "独立同步密码已保存到本机".to_owned()));
+                    }
+                }
+            }
             FieldId::PhraseCode
             | FieldId::PhraseWeight
             | FieldId::PhraseComment

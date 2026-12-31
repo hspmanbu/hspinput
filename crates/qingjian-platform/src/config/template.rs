@@ -449,8 +449,23 @@ excluded_apps = ["KeePass", "KeePassXC", "1Password", "Bitwarden"]
 
 [update]
 # 检查更新：每天向官网（qingjian.app）读一次版本索引，有新版在菜单与设置的「关于」页提示；请求不带任何标识，不自动下载安装
-check = true
+check = false
 # 渠道：stable 只看正式版；beta 还会提示测试版（alpha / beta / rc）
 channel = "stable"
+
+[webdav]
+# 双端加密 WebDAV 同步（密码与独立同步密码只存本机安全存储，不写入本文件）
+enabled = false
+url = ""
+username = ""
+folder = "hspinput"
+# 定时同步间隔（分钟）：0 关 / 30 / 60 / 120 / 240 / 360 / 720 / 1440
+interval_minutes = 60
+sync_config = true
+sync_habits = true
+sync_phrases = true
+sync_dicts = true
+# 独立开关：是否同步云服务 API 密钥（默认关）
+sync_api_keys = false
 "#
 );

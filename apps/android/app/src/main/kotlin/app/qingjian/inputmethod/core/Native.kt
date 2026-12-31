@@ -169,6 +169,9 @@ internal object Native {
 
     external fun clipboardSyncUnpair(deviceId: String)
 
+    /** 执行一次端到端加密 WebDAV 同步，返回 JSON 报告。 */
+    external fun webdavSyncNow(userDir: String, requestJson: String): String?
+
     /** 列出已同步过来的远端文件记录（JSON 数组，多文件折叠）。 */
     external fun clipboardSyncFiles(userDir: String): String?
 
