@@ -45,7 +45,9 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
             )?;
         rows.push(
             SettingRow::new("模型仓库地址")
-                .detail("填写自建模型下载服务地址（自动读取 catalog.json 多模型清单与 SHA-256 校验）")
+                .detail(
+                    "填写自建模型下载服务地址（自动读取 catalog.json 多模型清单与 SHA-256 校验）",
+                )
                 .control(input)
                 .build(ui, theme)?,
         );
@@ -106,13 +108,22 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
     out.push(group(ui, theme, &rows)?);
 
     if dl.running && !dl.progress.is_empty() {
-        out.push(paragraph(ui, theme, &dl.progress, Some(theme.colors.accent))?);
+        out.push(paragraph(
+            ui,
+            theme,
+            &dl.progress,
+            Some(theme.colors.accent),
+        )?);
     } else if let Some(msg) = &dl.last_message {
         out.push(paragraph(ui, theme, msg, Some(theme.colors.secondary))?);
     }
 
     // 服务端可选离线模型组合列表
-    out.push(section_title(ui, theme, "可选离线模型组合（按需下载与切换）")?);
+    out.push(section_title(
+        ui,
+        theme,
+        "可选离线模型组合（按需下载与切换）",
+    )?);
     let mut preset_rows = Vec::new();
     for preset in &dl.catalog.presets {
         let (installed, local_bytes) = root

@@ -20,8 +20,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostMessageW, SW_HIDE, SW_SHOWNA, SetWindowsHookExW, ShowWindow, UnhookWindowsHookEx,
     WH_MOUSE_LL, WHEEL_DELTA, WM_APP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
     WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCHITTEST,
-    WM_RBUTTONDOWN, WM_XBUTTONDOWN, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    WM_RBUTTONDOWN, WM_XBUTTONDOWN, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, Result, w};
 
@@ -362,7 +362,10 @@ fn foreground_caret_rect() -> Option<RECT> {
     if r.left == 0 && r.top == 0 && r.right == 0 && r.bottom == 0 {
         return None;
     }
-    let mut tl = POINT { x: r.left, y: r.top };
+    let mut tl = POINT {
+        x: r.left,
+        y: r.top,
+    };
     let mut br = POINT {
         x: r.right,
         y: r.bottom,

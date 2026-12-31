@@ -440,7 +440,9 @@ pub(super) fn render(
         } else {
             ((1.0 - t) / 0.88).powf(1.35)
         };
-        draw_floating_key(pixels, w, h, scale, cx, cy, &fl.label, pop_scale, alpha, dark);
+        draw_floating_key(
+            pixels, w, h, scale, cx, cy, &fl.label, pop_scale, alpha, dark,
+        );
     }
 
     if state.sleeping && state.floats.is_empty() {

@@ -149,14 +149,7 @@ pub fn draw_toolbar_panel(
         let fh = cell_h * 1.06;
         let rx = fx - fw * 0.5;
         let ry = fy - fh * 0.5 - 4.0 * scale;
-        canvas.fill_round_rect(
-            rx,
-            ry + 3.0 * scale,
-            fw,
-            fh,
-            14.0 * scale,
-            palette.shadow,
-        );
+        canvas.fill_round_rect(rx, ry + 3.0 * scale, fw, fh, 14.0 * scale, palette.shadow);
         canvas.fill_round_rect(rx, ry, fw, fh, 14.0 * scale, palette.brand);
         canvas.fill_round_rect(
             rx + 2.0 * scale,

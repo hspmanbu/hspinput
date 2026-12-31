@@ -542,7 +542,8 @@ pub(super) fn key_target(label: &str, alt_left: bool) -> (bool, (u8, u8), (f32, 
         "ESC" | "⇥" | "CAP" | "⇧" | "CTR" | "ALT" | "WIN" | "`" => {
             return (true, (1, 0), (47.5, 78.8));
         }
-        "⏎" | "⌫" | "DEL" | "INS" | "HOM" | "END" | "PGU" | "PGD" | "↑" | "↓" | "←" | "→" => {
+        "⏎" | "⌫" | "DEL" | "INS" | "HOM" | "END" | "PGU" | "PGD" | "↑" | "↓" | "←" | "→" =>
+        {
             return (false, (1, 8), (130.7, 78.8));
         }
         ";" | "'" | "[" | "]" | "\\" | "-" | "=" | "+" | "*" => {

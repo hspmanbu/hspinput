@@ -369,8 +369,7 @@ pub fn download_preset(
             }
             if !file.sha256.is_empty()
                 && dest.is_file()
-                && (file.size == 0
-                    || std::fs::metadata(&dest).is_ok_and(|m| m.len() == file.size))
+                && (file.size == 0 || std::fs::metadata(&dest).is_ok_and(|m| m.len() == file.size))
                 && sha256_file(&dest).is_ok_and(|h| h.eq_ignore_ascii_case(&file.sha256))
             {
                 on_progress(&format!(

@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use qingjian_download::voice::{VoicePreset, default_catalog, find_preset, preset_installed_summary};
+use qingjian_download::voice::{
+    VoicePreset, default_catalog, find_preset, preset_installed_summary,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput,
     VIRTUAL_KEY,
@@ -43,7 +45,8 @@ pub(super) fn models_root() -> Option<PathBuf> {
 fn active_installed_preset(root: &Path) -> Option<VoicePreset> {
     let catalog = default_catalog();
     let configured_id = qingjian_platform::dirs::user_dirs()
-        .map(|d| qingjian_platform::Config::load(&d.config()).voice.model_preset)
+        .and_then(|d| qingjian_platform::Config::load(&d.root().join("config.toml")).ok())
+        .map(|c| c.voice.model_preset)
         .unwrap_or_else(|| qingjian_download::voice::DEFAULT_PRESET_ID.to_owned());
 
     if let Some(p) = find_preset(&catalog, &configured_id)
