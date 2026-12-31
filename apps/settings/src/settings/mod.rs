@@ -274,6 +274,9 @@ pub struct Settings {
 
     /// 后台 WebDAV 加密同步任务。
     pub webdav_job: crate::jobs::webdav_sync::WebdavJob,
+
+    /// 后台离线语音模型下载任务。
+    pub voice_job: crate::jobs::voice_download::VoiceDownloadJob,
 }
 
 #[cfg(windows)]
@@ -427,6 +430,7 @@ impl Settings {
             clip_sync: crate::jobs::clip_sync_ctl::ClipCtlSnapshot::default(),
             clip_sync_error: None,
             webdav_job: crate::jobs::webdav_sync::WebdavJob::default(),
+            voice_job: crate::jobs::voice_download::VoiceDownloadJob::default(),
         }
         .with_fields();
         settings.sync_translation_branch();

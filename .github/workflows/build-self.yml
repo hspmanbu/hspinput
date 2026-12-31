@@ -42,6 +42,20 @@ jobs:
           tools/release/data-fetch.sh --platform windows
           ls -la data/generated
 
+      - name: Download sherpa-onnx Windows x64 runtime DLLs
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MD-Release-no-tts.tar.bz2'
+          $archive = Join-Path $env:RUNNER_TEMP 'sherpa-win.tar.bz2'
+          $extract = Join-Path $env:RUNNER_TEMP 'sherpa-win'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          New-Item -ItemType Directory -Force -Path $extract | Out-Null
+          tar -xjf $archive -C $extract
+          $dest = 'target\installer\sherpa-runtime'
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Get-ChildItem -Path $extract -Recurse -Filter '*.dll' | Copy-Item -Destination $dest -Force
+          Get-ChildItem $dest | Format-Table Name, Length
+
       - name: Install Inno Setup 7.1.0
         shell: pwsh
         run: |

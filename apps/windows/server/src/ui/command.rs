@@ -28,6 +28,9 @@ pub(super) enum UiCommand {
     /// 2D 打字小猫按键反馈（仅内存状态；私密框不传字符）。
     CatKey { key: Option<char>, private: bool },
 
+    /// 切换离线语音录音状态并立即刷新状态条/小猫「语」格高亮。
+    ToggleVoice,
+
     /// 换画法（渲染器 / 字体）。
     Configure(RenderSettings),
 

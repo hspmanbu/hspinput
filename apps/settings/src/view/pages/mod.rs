@@ -21,4 +21,5 @@ pub mod shortcuts;
 pub mod stats;
 pub mod sync;
 pub mod vocabulary;
+pub mod voice;
 pub mod words;

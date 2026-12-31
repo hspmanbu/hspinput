@@ -131,7 +131,7 @@ fn index(id: PageId) -> usize {
 fn icons() -> &'static [Arc<SvgImage>] {
     static ICONS: OnceLock<Vec<Arc<SvgImage>>> = OnceLock::new();
     ICONS.get_or_init(|| {
-        let sources: [&[u8]; 12] = [
+        let sources: [&[u8]; 13] = [
             include_bytes!("../../../assets/nav/input.svg"),
             include_bytes!("../../../assets/nav/candidates.svg"),
             include_bytes!("../../../assets/nav/language.svg"),
@@ -142,6 +142,7 @@ fn icons() -> &'static [Arc<SvgImage>] {
             include_bytes!("../../../assets/nav/stats.svg"),
             include_bytes!("../../../assets/nav/vocabulary.svg"),
             include_bytes!("../../../assets/nav/advanced.svg"),
+            include_bytes!("../../../assets/nav/voice.svg"),
             include_bytes!("../../../assets/nav/sync.svg"),
             include_bytes!("../../../assets/nav/experimental.svg"),
         ];

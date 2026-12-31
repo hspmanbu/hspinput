@@ -95,6 +95,7 @@ only_dark = "Chỉ tối"
 close = "Đóng"
 
 [page]
+voice = "Giọng nói ngoại tuyến"
 sync = "Sync"
 input = "Nhập liệu"
 candidates = "Gợi ý"

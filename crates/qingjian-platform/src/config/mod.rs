@@ -37,6 +37,7 @@ mod template;
 mod third_input_method;
 mod transfer;
 mod update;
+mod voice;
 mod webdav;
 
 use std::collections::BTreeMap;
@@ -105,6 +106,7 @@ pub use template::TEMPLATE;
 pub use third_input_method::ThirdInputMethod;
 pub use transfer::{export_settings, import_settings};
 pub use update::{UpdateChannel, UpdateConfig};
+pub use voice::VoiceConfig;
 pub use webdav::{WEBDAV_INTERVAL_MINUTES, WebdavConfig};
 
 /// 用户配置文件（TOML）。所有平台同一份格式，缺省值全部在各分节的 `Default` 里。
@@ -158,6 +160,9 @@ pub struct Config {
 
     /// 加密 WebDAV 跨端同步配置（密码与同步密码不存此文件）。
     pub webdav: WebdavConfig,
+
+    /// 桌面端离线语音识别配置（SenseVoiceSmall int8 + Silero VAD）。
+    pub voice: VoiceConfig,
 
     /// 各形码方案的按键规则（`[code.<id>]`），按方案 id；没写的方案按它自己的 `scheme.toml`。
     pub code: BTreeMap<String, CodeRules>,

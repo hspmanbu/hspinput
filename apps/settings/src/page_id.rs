@@ -25,6 +25,7 @@ pub enum PageId {
     Stats,
     Vocabulary,
     Advanced,
+    Voice,
     Sync,
     Experimental,
     About,
@@ -32,7 +33,7 @@ pub enum PageId {
 
 impl PageId {
     /// 侧栏列出的一级页。
-    pub const TOP: [Self; 13] = [
+    pub const TOP: [Self; 14] = [
         Self::Input,
         Self::Candidates,
         Self::Language,
@@ -43,13 +44,14 @@ impl PageId {
         Self::Stats,
         Self::Vocabulary,
         Self::Advanced,
+        Self::Voice,
         Self::Sync,
         Self::Experimental,
         Self::About,
     ];
 
     /// 全部可访问的页（含下一级页），供搜索索引与文档校验遍历。
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Input,
         Self::Candidates,
         Self::Language,
@@ -69,6 +71,7 @@ impl PageId {
         Self::Stats,
         Self::Vocabulary,
         Self::Advanced,
+        Self::Voice,
         Self::Sync,
         Self::Experimental,
         Self::About,
@@ -79,6 +82,7 @@ impl PageId {
         match name {
             "about" => Some(Self::About),
             "sync" => Some(Self::Sync),
+            "voice" => Some(Self::Voice),
             _ => None,
         }
     }
@@ -144,6 +148,7 @@ impl PageId {
             Self::Stats => tr("page.stats"),
             Self::Vocabulary => tr("page.vocabulary"),
             Self::Advanced => tr("page.advanced"),
+            Self::Voice => tr("page.voice"),
             Self::Sync => tr("page.sync"),
             Self::Experimental => tr("page.experimental"),
             Self::About => tr("page.about"),
@@ -176,7 +181,7 @@ impl PageId {
             Self::Stats => Glyph::Stats,
             Self::Vocabulary => Glyph::Vocabulary,
             Self::Advanced => Glyph::Advanced,
-            Self::Sync | Self::Experimental => Glyph::Experimental,
+            Self::Voice | Self::Sync | Self::Experimental => Glyph::Experimental,
             Self::About => Glyph::About,
             Self::Phrases
             | Self::Learned

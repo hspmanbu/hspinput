@@ -95,6 +95,7 @@ only_dark = "ダークのみ"
 close = "閉じる"
 
 [page]
+voice = "オフライン音声"
 sync = "Sync"
 input = "入力"
 candidates = "候補"

@@ -95,6 +95,7 @@ only_dark = "仅深色"
 close = "关闭"
 
 [page]
+voice = "离线语音"
 sync = "同步"
 input = "输入"
 candidates = "候选"

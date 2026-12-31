@@ -36,6 +36,7 @@ impl Settings {
             FieldId::WebdavUser => self.config.webdav.username.clone(),
             FieldId::WebdavFolder => self.config.webdav.folder.clone(),
             FieldId::WebdavPassword | FieldId::WebdavSyncPassword => String::new(),
+            FieldId::VoiceModelRepo => self.config.voice.model_repo.clone(),
             FieldId::PhraseCode
             | FieldId::PhraseWeight
             | FieldId::PhraseComment
@@ -135,6 +136,12 @@ impl Settings {
                     } else {
                         self.notice = Some(("webdav", "独立同步密码已保存到本机".to_owned()));
                     }
+                }
+            }
+            FieldId::VoiceModelRepo => {
+                let trimmed = text.trim().to_owned();
+                if trimmed != self.config.voice.model_repo {
+                    self.write("voice", "model_repo", trimmed);
                 }
             }
             FieldId::PhraseCode

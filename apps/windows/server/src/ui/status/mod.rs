@@ -190,6 +190,12 @@ impl StatusBar {
         self.render();
     }
 
+    pub(super) fn redraw_if_visible(&self) {
+        if self.placement.visible.get() {
+            self.render();
+        }
+    }
+
     pub(super) fn is_cat_timer(&self, msg: &MSG) -> bool {
         msg.message == WM_TIMER && msg.hwnd == self.hwnd && msg.wParam.0 == cat::TIMER_ID
     }
@@ -260,7 +266,7 @@ impl StatusBar {
             StatusCell::text(Self::punctuation_text(view), view.full_width)
                 .sized_for(FULL_WIDTH_TEXT),
             StatusCell::text(PANEL_TEXT, false),
-            StatusCell::text(VOICE_TEXT, false),
+            StatusCell::text(VOICE_TEXT, super::voice::is_recording()),
             StatusCell::Gear,
         ]
     }

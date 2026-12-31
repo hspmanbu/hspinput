@@ -284,6 +284,7 @@ fn page_children(
         PageId::Stats => pages::stats::stats(ui, page)?,
         PageId::Vocabulary => pages::vocabulary::vocabulary(ui, page)?,
         PageId::Advanced => pages::advanced::advanced(ui, page)?,
+        PageId::Voice => pages::voice::voice(ui, page)?,
         PageId::Sync => pages::sync::sync(ui, page)?,
         PageId::Experimental => pages::experimental::experimental(ui, page)?,
         PageId::About => pages::about::about(ui, page)?,

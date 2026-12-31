@@ -28,6 +28,7 @@ mod shared;
 mod stage;
 mod target;
 pub mod themes;
+pub mod voice;
 pub mod webdav;
 
 pub use author::{Author, is_safe_link};

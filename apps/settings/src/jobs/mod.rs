@@ -11,4 +11,5 @@ pub mod restore;
 pub mod theme_images;
 pub mod update_check;
 pub mod update_package;
+pub mod voice_download;
 pub mod webdav_sync;

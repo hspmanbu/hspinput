@@ -212,6 +212,12 @@ pub enum Message {
     SyncUnpair(String),
     /// 立即执行一次加密 WebDAV 同步。
     WebdavSyncNow,
+    /// 下载 / 更新离线语音模型。
+    DownloadVoiceModel,
+    /// 删除已下载的离线语音模型。
+    DeleteVoiceModel,
+    /// 打开离线语音模型目录。
+    OpenVoiceModelDir,
     /// 点了 ⓘ、「了解更多」或页面的帮助：打开这个网址（官网文档的一段）。
     OpenDoc(String),
     Quit,

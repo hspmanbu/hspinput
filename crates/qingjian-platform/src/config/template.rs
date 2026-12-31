@@ -455,6 +455,12 @@ check = false
 # 渠道：stable 只看正式版；beta 还会提示测试版（alpha / beta / rc）
 channel = "stable"
 
+[voice]
+# 桌面端离线语音识别（SenseVoiceSmall int8 + Silero VAD）
+enabled = true
+# 自建或镜像模型仓库根地址（需提供 model.int8.onnx、tokens.txt、silero_vad.onnx，可选 manifest.json）
+model_repo = ""
+
 [webdav]
 # 双端加密 WebDAV 同步（密码与独立同步密码只存本机安全存储，不写入本文件）
 enabled = false

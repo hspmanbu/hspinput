@@ -175,7 +175,7 @@ impl StatusSink for UiHandle {
     }
 
     fn toggle_voice(&self) {
-        voice::toggle();
+        self.post(UiCommand::ToggleVoice);
     }
 
     fn note_cat_key(&self, key: Option<char>, private: bool) {
@@ -345,6 +345,12 @@ fn apply(
         UiCommand::CatKey { key, private } => {
             if let Some(status) = status {
                 status.on_cat_key(key, private);
+            }
+        }
+        UiCommand::ToggleVoice => {
+            voice::toggle();
+            if let Some(status) = status {
+                status.redraw_if_visible();
             }
         }
         UiCommand::Configure(settings) => {

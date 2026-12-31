@@ -565,6 +565,35 @@ impl App for Settings {
                     Err(err) => self.notice = Some(("webdav", err)),
                 }
             }
+            Message::DownloadVoiceModel => {
+                let repo = self
+                    .fields
+                    .get(&crate::message::FieldId::VoiceModelRepo)
+                    .map(|f| f.text().trim().to_owned())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| self.config.voice.model_repo.clone());
+                if repo != self.config.voice.model_repo && !repo.is_empty() {
+                    self.write("voice", "model_repo", repo.clone());
+                }
+                match self.voice_job.start(repo, self.waker.clone()) {
+                    Ok(()) => self.notice = Some(("voice", "开始拉取模型清单与文件…".to_owned())),
+                    Err(err) => self.notice = Some(("voice", err)),
+                }
+            }
+            Message::DeleteVoiceModel => {
+                if let Some(dir) = crate::jobs::voice_download::model_dir() {
+                    match qingjian_download::voice::remove_models(&dir) {
+                        Ok(()) => self.notice = Some(("voice", "已删除离线语音模型".to_owned())),
+                        Err(err) => self.notice = Some(("voice", err)),
+                    }
+                }
+            }
+            Message::OpenVoiceModelDir => {
+                if let Some(dir) = crate::jobs::voice_download::model_dir() {
+                    let _ = std::fs::create_dir_all(&dir);
+                    let _ = action::open(&dir.to_string_lossy());
+                }
+            }
             Message::OpenDoc(url) => {
                 if let Err(error) = action::open(&url) {
                     tracing::warn!(%error, url, "打开文档失败");
@@ -628,6 +657,9 @@ impl App for Settings {
         let mut changed = self.search.expire(Instant::now());
         if let Some(text) = self.cloud_test.finish() {
             self.notice = Some(("cloud", text));
+            changed = true;
+        }
+        if self.voice_job.take_dirty() {
             changed = true;
         }
         if let Some(report) = self.import.finish() {
