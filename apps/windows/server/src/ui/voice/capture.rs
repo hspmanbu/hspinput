@@ -118,8 +118,8 @@ pub(super) fn record_until_stopped(running: Arc<AtomicBool>) -> Result<Vec<f32>,
             if (hdr.flags & WHDR_DONE) != 0 {
                 any_ready = true;
                 let recorded = (hdr.bytes_recorded as usize).min(bufs[i].len());
-                for pair in bufs[i][..recorded].chunks_exact(2) {
-                    let s = i16::from_le_bytes([pair[0], pair[1]]);
+                for pair in bufs[i][..recorded].as_chunks::<2>().0 {
+                    let s = i16::from_le_bytes(*pair);
                     samples.push(f32::from(s) / 32768.0);
                 }
                 hdr.bytes_recorded = 0;
@@ -138,8 +138,8 @@ pub(super) fn record_until_stopped(running: Arc<AtomicBool>) -> Result<Vec<f32>,
         for (i, hdr) in headers.iter_mut().enumerate() {
             if (hdr.flags & WHDR_DONE) != 0 && hdr.bytes_recorded > 0 {
                 let recorded = (hdr.bytes_recorded as usize).min(bufs[i].len());
-                for pair in bufs[i][..recorded].chunks_exact(2) {
-                    let s = i16::from_le_bytes([pair[0], pair[1]]);
+                for pair in bufs[i][..recorded].as_chunks::<2>().0 {
+                    let s = i16::from_le_bytes(*pair);
                     samples.push(f32::from(s) / 32768.0);
                 }
             }

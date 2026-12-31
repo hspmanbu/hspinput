@@ -194,7 +194,9 @@ object WebdavSync {
             val key = line.substring(0, eq).trim()
             val value = line.substring(eq + 1).trim().trim('"')
             when ("$section.$key") {
-                "general.shuangpin" -> if (value.isNotEmpty()) prefsEditor.putString("shuangpin_scheme", value)
+                "general.shuangpin" -> if (value.isNotEmpty()) {
+                    prefsEditor.putString(Settings.KEY_SHUANGPIN, value)
+                }
                 "voice.model_repo" -> if (value.startsWith("http://") || value.startsWith("https://")) {
                     app.qingjian.inputmethod.voice.VoiceConfig.set(
                         context,
@@ -203,7 +205,7 @@ object WebdavSync {
                     )
                 }
                 "webdav.interval_minutes" -> value.toIntOrNull()?.let { mins ->
-                    if (mins in INTERVAL_MINUTES) setInt(context, KEY_INTERVAL_MINUTES, mins)
+                    if (mins in INTERVAL_OPTIONS) prefsEditor.putInt(KEY_INTERVAL_MIN, mins)
                 }
             }
         }

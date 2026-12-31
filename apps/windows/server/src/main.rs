@@ -430,9 +430,7 @@ fn run_webdav_sync_once(config_path: &Path, cfg: &qingjian_platform::WebdavConfi
         return;
     }
     let password = read_env_secret_file(config_path, "HSPINPUT_WEBDAV_PASSWORD");
-    let user_dirs = qingjian_platform::dirs::user_dir()
-        .zip(qingjian_platform::dirs::local_dir())
-        .map(|(u, l)| UserDirs::new(u, l));
+    let user_dirs = qingjian_platform::dirs::user_dirs();
     let learning_dir = user_dirs.as_ref().map(|d| d.learning());
     let habits_archive = learning_dir.as_ref().map(|d| d.join("habits.qjz"));
     // 同步前导出最新输入习惯到 habits.qjz
