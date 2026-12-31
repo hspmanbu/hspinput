@@ -224,9 +224,9 @@ fn a_few_words_then_single_chars_and_secondary_prefix_words_last() {
             "日志",
             "日值",
             "日制",
+            "日职",
             "日",
             "驲",
-            "日职",
             "日职业"
         ]
     );

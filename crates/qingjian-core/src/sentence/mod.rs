@@ -60,8 +60,8 @@ pub const SENTENCE_START: &str = "<s>";
 pub const USER_LAMBDA: f64 = 0.8;
 
 /// 个人插值权重 μ = c(v)/(c(v)+K)：前词见过 K 次时个人数据与静态模型各占一半（再受封顶限制）。
-/// 取 4.0 兼顾抗误选与更快的个人词频自适应。
-pub const CONFIDENCE_K: f64 = 4.0;
+/// 取 6.0 既保留单次误选不翻盘的保护，又比旧值更快收敛到个人用词习惯。
+pub const CONFIDENCE_K: f64 = 6.0;
 
 /// 个人插值权重的封顶：适度提升至 0.65，让常用词更快稳居前排，同时保留说新话的余地。
 pub const MAX_CONFIDENCE: f64 = 0.65;

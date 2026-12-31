@@ -34,7 +34,7 @@ pub use split_proximity::SplitProximity;
 /// 这个加分只负责「同音词里偏向用户常选的那个」，所以既取对数又封顶（最多约 1.5 分，e^1.5 ≈ 4.5 倍），
 /// 让上下文（bigram）仍能压过它；不封顶时选过 173 次的 的 会带着 5 分加分把任何含 的 的拆分路径抬到整词之上
 /// （`haode` 出 号的 而不是 好的）。用户用得多的词另有个人 bigram 里的一元项撑腰，不靠这里。
-pub const WEIGHT_BONUS: f64 = 0.6;
+pub const WEIGHT_BONUS: f64 = 0.5;
 
 /// 加分里计入的选择次数上限。
 pub const WEIGHT_CAP: u32 = 20;
