@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use qingjian_core::storage::{read_text_lossy, write_atomic_str};
 
-use super::ClipboardEntry;
+use super::{ClipboardEntry, ClipboardFileEntry};
 use crate::error::LearningError;
 
 pub const CLIPBOARD_FILE: &str = "clipboard.jsonl";
@@ -94,6 +94,9 @@ impl ClipboardHistory {
         self.push(ClipboardEntry {
             text,
             image: None,
+            files: Vec::new(),
+            record_id: None,
+            source_peer: None,
             at,
         })
     }
@@ -117,6 +120,9 @@ impl ClipboardHistory {
         self.push(ClipboardEntry {
             text: String::new(),
             image: Some(name),
+            files: Vec::new(),
+            record_id: None,
+            source_peer: None,
             at,
         })
     }
@@ -129,6 +135,9 @@ impl ClipboardHistory {
         self.place(ClipboardEntry {
             text: text.to_owned(),
             image: None,
+            files: Vec::new(),
+            record_id: None,
+            source_peer: None,
             at,
         })?;
         Ok(true)
@@ -147,9 +156,84 @@ impl ClipboardHistory {
         self.place(ClipboardEntry {
             text: String::new(),
             image: Some(name),
+            files: Vec::new(),
+            record_id: None,
+            source_peer: None,
             at,
         })?;
         Ok(true)
+    }
+
+    /// 别的设备同步来的文件元数据（多文件折在同一条记录内），点击保存时再流式拉取本体。
+    pub fn merge_files_at(
+        &mut self,
+        record_id: &str,
+        files: Vec<ClipboardFileEntry>,
+        at: i64,
+    ) -> Result<bool, LearningError> {
+        if files.is_empty() {
+            return Ok(false);
+        }
+        let summary = if files.len() == 1 {
+            files[0].name.clone()
+        } else {
+            format!("{} 个文件（{} 等）", files.len(), files[0].name)
+        };
+        self.entries
+            .retain(|other| other.record_id.as_deref() != Some(record_id));
+        let entry = ClipboardEntry {
+            text: summary,
+            image: None,
+            files,
+            record_id: Some(record_id.to_owned()),
+            source_peer: None,
+            at,
+        };
+        let position = self
+            .entries
+            .iter()
+            .position(|other| other.at <= entry.at)
+            .unwrap_or(self.entries.len());
+        self.entries.insert(position, entry);
+        self.trim();
+        self.save()?;
+        Ok(true)
+    }
+
+    /// 记录文件条目的来源设备 id（供点击保存时定向流式拉取）。
+    pub fn set_file_source(&mut self, record_id: &str, peer_id: &str) -> Result<(), LearningError> {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            if entry.record_id.as_deref() == Some(record_id)
+                && entry.source_peer.as_deref() != Some(peer_id)
+            {
+                entry.source_peer = Some(peer_id.to_owned());
+                changed = true;
+            }
+        }
+        if changed {
+            self.save()?;
+        }
+        Ok(())
+    }
+
+    /// 标记某个远端文件已保存到本机路径。
+    pub fn mark_file_saved(
+        &mut self,
+        record_id: &str,
+        index: usize,
+        path: &str,
+    ) -> Result<(), LearningError> {
+        if let Some(entry) = self
+            .entries
+            .iter_mut()
+            .find(|e| e.record_id.as_deref() == Some(record_id))
+            && let Some(file) = entry.files.get_mut(index)
+        {
+            file.saved_path = Some(path.to_owned());
+            self.save()?;
+        }
+        Ok(())
     }
 
     /// 图片存成文件，回文件名；只在内存里记或内容为空时为 `None`。
@@ -214,6 +298,9 @@ impl ClipboardHistory {
         let entry = ClipboardEntry {
             text: text.to_owned(),
             image: None,
+            files: Vec::new(),
+            record_id: None,
+            source_peer: None,
             at: now(),
         };
         self.entries
@@ -237,7 +324,11 @@ impl ClipboardHistory {
 
     /// 放到最前：同一条（同样的文字或同一张图）先拿掉，再按上限丢最旧的。
     fn push(&mut self, entry: ClipboardEntry) -> Result<bool, LearningError> {
-        let same = |other: &ClipboardEntry| other.text == entry.text && other.image == entry.image;
+        let same = |other: &ClipboardEntry| {
+            other.text == entry.text
+                && other.image == entry.image
+                && other.record_id == entry.record_id
+        };
         if self.entries.first().is_some_and(same) {
             return Ok(false);
         }

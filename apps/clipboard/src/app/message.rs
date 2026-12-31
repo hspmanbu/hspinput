@@ -35,6 +35,9 @@ pub enum Message {
 
     OpenDevices,
 
+    /// 跳转到设置程序的「同步」页（Windows 方案 A）。
+    OpenSettingsSync,
+
     CloseDevices,
 
     NameChange(Edit),

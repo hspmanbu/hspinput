@@ -1,4 +1,4 @@
-//! [`RecordKind`]：一条内容是文字还是图片。
+//! [`RecordKind`]：一条内容是文字、图片还是文件（元数据 + 按需流式拉取）。
 
 use serde::{Deserialize, Serialize};
 
@@ -7,4 +7,5 @@ use serde::{Deserialize, Serialize};
 pub enum RecordKind {
     Text,
     Image,
+    File,
 }

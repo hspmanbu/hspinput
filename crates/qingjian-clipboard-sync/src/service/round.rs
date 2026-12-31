@@ -4,6 +4,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::time::Instant;
 
 use super::event::SyncEvent;
+use super::file_transfer;
 use super::hello::PairHello;
 use super::received_item::ReceivedItem;
 use super::state::Shared;
@@ -23,6 +24,7 @@ pub(super) fn handle_incoming(mut stream: TcpStream, address: SocketAddr, shared
             Opening::Pair => host_pairing(stream, address, shared),
             Opening::Sync => respond(stream, address, shared),
             Opening::Info => scan::answer(&mut stream, shared),
+            Opening::File => file_transfer::serve_file(stream, address, shared),
         }
     })();
     if let Err(error) = result {

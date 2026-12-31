@@ -102,12 +102,35 @@ impl App for ClipboardApp {
             Message::Move(_) | Message::PasteSelected if self.showing_devices => {}
             Message::Close if self.showing_devices => self.close_devices(),
             Message::OpenDevices => {
-                self.showing_devices = true;
-                if let Some(service) = self.link.service() {
-                    service.set_watching(true);
+                // Windows 方案 A：设备管理统一在设置页「同步」中进行
+                #[cfg(windows)]
+                {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let settings_exe = exe.with_file_name("hspinput-settings.exe");
+                        let _ = std::process::Command::new(settings_exe)
+                            .args(["--page", "sync"])
+                            .spawn();
+                    }
+                    self.dismiss();
                 }
-                self.pair_status.clear();
-                self.name_edit = TextEdit::new(self.shown_name());
+                #[cfg(not(windows))]
+                {
+                    self.showing_devices = true;
+                    if let Some(service) = self.link.service() {
+                        service.set_watching(true);
+                    }
+                    self.pair_status.clear();
+                    self.name_edit = TextEdit::new(self.shown_name());
+                }
+            }
+            Message::OpenSettingsSync => {
+                if let Ok(exe) = std::env::current_exe() {
+                    let settings_exe = exe.with_file_name("hspinput-settings.exe");
+                    let _ = std::process::Command::new(settings_exe)
+                        .args(["--page", "sync"])
+                        .spawn();
+                }
+                self.dismiss();
             }
             Message::CloseDevices => self.close_devices(),
             Message::NameChange(edit) => {
@@ -206,13 +229,116 @@ impl App for ClipboardApp {
         self.link.set_outbox(sender.clone(), waker.clone());
         self.link.apply(&self.settings);
         if let Some(watch) = self.watch.take() {
-            system::spawn_listener(watch, sender, waker);
+            system::spawn_listener(watch, sender, waker.clone());
         }
+        let (ctl_tx, ctl_rx) = mpsc::channel();
+        let bridge = crate::ipc_ctl::CtlBridge::new(
+            Arc::new(std::sync::Mutex::new(self.ctl_snapshot())),
+            ctl_tx,
+        );
+        crate::ipc_ctl::spawn(bridge.clone(), waker);
+        self.ctl_bridge = Some(bridge);
+        self.ctl_rx = Some(ctl_rx);
+    }
+
+    fn ctl_snapshot(&self) -> crate::ipc_ctl::CtlSnapshot {
+        use qingjian_clipboard_sync::PeerStatus;
+        let service = self.link.service();
+        let peers = service
+            .map(|s| {
+                s.peer_states()
+                    .into_iter()
+                    .map(|p| crate::ipc_ctl::PeerInfo {
+                        id: p.peer.device_id,
+                        name: p.peer.name,
+                        status: match p.status {
+                            PeerStatus::Connected => "connected",
+                            PeerStatus::Connecting => "connecting",
+                            PeerStatus::Unreachable => "unreachable",
+                        }
+                        .to_owned(),
+                        last_seen: p.peer.last_seen,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let nearby = service
+            .map(|s| {
+                s.nearby()
+                    .into_iter()
+                    .map(|n| crate::ipc_ctl::NearbyInfo {
+                        id: n.device_id,
+                        name: n.name,
+                        model: n.model,
+                        address: n.address.to_string(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let pairing_code = match &self.pairing {
+            Pairing::Showing(code) => Some(code.clone()),
+            _ => None,
+        };
+        crate::ipc_ctl::CtlSnapshot {
+            running: service.is_some(),
+            device_name: self.shown_name(),
+            pairing_code,
+            pair_status: self.pair_status.clone(),
+            peers,
+            nearby,
+        }
+    }
+
+    fn drain_ctl(&mut self) -> bool {
+        let Some(rx) = self.ctl_rx.take() else {
+            return false;
+        };
+        let mut changed = false;
+        while let Ok(cmd) = rx.try_recv() {
+            changed = true;
+            match cmd {
+                crate::ipc_ctl::CtlCommand::GetState => {}
+                crate::ipc_ctl::CtlCommand::SetWatching { watching } => {
+                    if let Some(service) = self.link.service() {
+                        service.set_watching(watching);
+                    }
+                }
+                crate::ipc_ctl::CtlCommand::BeginPairing => {
+                    if let Some(Ok(code)) = self.link.service().map(|s| s.begin_pairing()) {
+                        self.pair_status.clear();
+                        self.pairing = Pairing::Showing(code);
+                    }
+                }
+                crate::ipc_ctl::CtlCommand::CancelPairing => self.cancel_pairing(),
+                crate::ipc_ctl::CtlCommand::JoinPairing { address, code } => {
+                    if let (Some(service), Ok(addr)) = (
+                        self.link.service(),
+                        address.trim().parse::<std::net::SocketAddr>(),
+                    ) {
+                        self.pair_status.clear();
+                        service.join_pairing(addr, code.trim().to_owned());
+                    } else {
+                        self.pair_status = crate::i18n::tr("devices.bad_address").to_owned();
+                    }
+                }
+                crate::ipc_ctl::CtlCommand::Unpair { device_id } => {
+                    if let Some(service) = self.link.service() {
+                        let _ = service.unpair(&device_id);
+                    }
+                }
+                crate::ipc_ctl::CtlCommand::Refresh => self.link.changed(),
+            }
+        }
+        self.ctl_rx = Some(rx);
+        if let Some(bridge) = &self.ctl_bridge {
+            bridge.publish(self.ctl_snapshot());
+        }
+        changed
     }
 
     fn wake(&mut self) -> bool {
         let Some(signals) = self.signals.take() else {
-            return false;
+            return self.drain_ctl();
         };
         let mut changed = false;
         while let Ok(signal) = signals.try_recv() {
@@ -220,6 +346,7 @@ impl App for ClipboardApp {
             changed = true;
         }
         self.signals = Some(signals);
+        changed |= self.drain_ctl();
         changed
     }
 

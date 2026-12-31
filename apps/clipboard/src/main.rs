@@ -9,6 +9,8 @@ mod app;
 #[cfg(any(windows, target_os = "macos"))]
 mod i18n;
 #[cfg(any(windows, target_os = "macos"))]
+mod ipc_ctl;
+#[cfg(any(windows, target_os = "macos"))]
 mod link;
 #[cfg(any(windows, target_os = "macos"))]
 mod palette;

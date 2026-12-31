@@ -33,11 +33,15 @@ pub enum FieldId {
     VocabularySearch,
     /// 「获取更多主题」页的搜索框，不存进配置。
     ThemeSearch,
+    /// 同步页：局域网设备名、配对地址、配对码。
+    SyncDeviceName,
+    SyncPairAddress,
+    SyncPairCode,
 }
 
 impl FieldId {
     /// 启动时自动初始化的输入框（弹窗与行内编辑字段随编辑生命周期创建与销毁）。
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 13] = [
         Self::BaseUrl,
         Self::Model,
         Self::ApiKey,
@@ -48,6 +52,9 @@ impl FieldId {
         Self::BlockedSearch,
         Self::GlossSearch,
         Self::ThemeSearch,
+        Self::SyncDeviceName,
+        Self::SyncPairAddress,
+        Self::SyncPairCode,
     ];
 
     /// 配置文件里的键（[`Self::HalfWidthSymbols`] 在 `[general]`，[`Self::FuzzyCustom`] 在 `[fuzzy]`，其余在 `[predict]`）。
@@ -71,6 +78,9 @@ impl FieldId {
             Self::GlossText => "gloss-text",
             Self::VocabularySearch => "vocabulary-search",
             Self::ThemeSearch => "theme-search",
+            Self::SyncDeviceName => "device_name",
+            Self::SyncPairAddress => "sync-pair-address",
+            Self::SyncPairCode => "sync-pair-code",
         }
     }
 }

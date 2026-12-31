@@ -396,3 +396,89 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_clipboardSyncUn
         }
     });
 }
+
+/// 列出历史里所有远端文件记录（JSON 数组，多文件条目折叠为一条）。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_clipboardSyncFiles<'local>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    user_dir: JString<'local>,
+) -> jstring {
+    let Ok(user_dir) = env.get_string(&user_dir).map(String::from) else {
+        return std::ptr::null_mut();
+    };
+    let result = catch_unwind(|| {
+        let history = qingjian_learning::ClipboardHistory::open(Path::new(&user_dir));
+        let items: Vec<_> = history
+            .entries()
+            .iter()
+            .filter(|e| e.is_files())
+            .map(|e| {
+                json!({
+                    "record_id": e.record_id,
+                    "source_peer": e.source_peer,
+                    "summary": e.text,
+                    "at": e.at,
+                    "files": e.files,
+                })
+            })
+            .collect();
+        serde_json::to_string(&items).ok()
+    });
+    match result {
+        Ok(Some(json)) => to_java(&env, &json),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// 按需从已配对设备流式拉取单个文件并落盘至 `dest_path`；成功回空串，失败回错误文本。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_clipboardSyncPullFile<'local>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    user_dir: JString<'local>,
+    peer_id: JString<'local>,
+    record_id: JString<'local>,
+    file_index: jint,
+    expected_size: ::jni::sys::jlong,
+    expected_sha256: JString<'local>,
+    dest_path: JString<'local>,
+) -> jstring {
+    let (Ok(user_dir), Ok(peer_id), Ok(record_id), Ok(expected_sha256), Ok(dest_path)) = (
+        env.get_string(&user_dir).map(String::from),
+        env.get_string(&peer_id).map(String::from),
+        env.get_string(&record_id).map(String::from),
+        env.get_string(&expected_sha256).map(String::from),
+        env.get_string(&dest_path).map(String::from),
+    ) else {
+        return to_java(&env, "invalid arguments");
+    };
+    let index = usize::try_from(file_index).unwrap_or(0);
+    let size = u64::try_from(expected_size).unwrap_or(0);
+    let outcome = catch_unwind(|| {
+        let guard = running();
+        let Some(active) = guard.as_ref() else {
+            return Err("sync service not running".to_owned());
+        };
+        active
+            .service
+            .pull_file(
+                &peer_id,
+                &record_id,
+                index,
+                size,
+                &expected_sha256,
+                Path::new(&dest_path),
+                |_, _| {},
+            )
+            .map_err(|e| e.to_string())?;
+        let mut history = qingjian_learning::ClipboardHistory::open(Path::new(&user_dir));
+        let _ = history.mark_file_saved(&record_id, index, &dest_path);
+        Ok(())
+    });
+    match outcome {
+        Ok(Ok(())) => to_java(&env, ""),
+        Ok(Err(msg)) => to_java(&env, &msg),
+        Err(_) => to_java(&env, "pull panicked"),
+    }
+}

@@ -204,6 +204,12 @@ pub enum Message {
     /// 清空生词本（第一下只是确认）。
     VocabularyClear,
     VocabularyExport(Format),
+    /// 同步页：局域网剪贴板设备管理与配对（方案 A 命名管道 IPC）。
+    SyncRefresh,
+    SyncBeginPairing,
+    SyncCancelPairing,
+    SyncJoinPairing,
+    SyncUnpair(String),
     /// 点了 ⓘ、「了解更多」或页面的帮助：打开这个网址（官网文档的一段）。
     OpenDoc(String),
     Quit,

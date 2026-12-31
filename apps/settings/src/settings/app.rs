@@ -77,6 +77,9 @@ impl App for Settings {
                     self.forward.clear();
                 }
                 self.open_page(page);
+                if page == crate::page_id::PageId::Sync {
+                    self.refresh_clip_sync(true);
+                }
             }
             Message::Back => {
                 let target = self.back.pop().or_else(|| self.page.parent());
@@ -512,6 +515,34 @@ impl App for Settings {
             }
             Message::SearchStep(down) => self.search.step(down),
             Message::ClearSearch => self.search.clear(),
+            Message::SyncRefresh => self.refresh_clip_sync(true),
+            Message::SyncBeginPairing => {
+                self.run_clip_sync_cmd(crate::jobs::clip_sync_ctl::ClipCtlCommand::BeginPairing);
+            }
+            Message::SyncCancelPairing => {
+                self.run_clip_sync_cmd(crate::jobs::clip_sync_ctl::ClipCtlCommand::CancelPairing);
+            }
+            Message::SyncJoinPairing => {
+                let address = self
+                    .fields
+                    .get(&crate::message::FieldId::SyncPairAddress)
+                    .map(|f| f.text().trim().to_owned())
+                    .unwrap_or_default();
+                let code = self
+                    .fields
+                    .get(&crate::message::FieldId::SyncPairCode)
+                    .map(|f| f.text().trim().to_owned())
+                    .unwrap_or_default();
+                self.run_clip_sync_cmd(crate::jobs::clip_sync_ctl::ClipCtlCommand::JoinPairing {
+                    address,
+                    code,
+                });
+            }
+            Message::SyncUnpair(device_id) => {
+                self.run_clip_sync_cmd(crate::jobs::clip_sync_ctl::ClipCtlCommand::Unpair {
+                    device_id,
+                });
+            }
             Message::OpenDoc(url) => {
                 if let Err(error) = action::open(&url) {
                     tracing::warn!(%error, url, "打开文档失败");

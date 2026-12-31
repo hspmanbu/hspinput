@@ -185,6 +185,17 @@ fn clipboard(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
         !on || !config.sync_enabled,
     )?;
     let mut rows = vec![enabled, hotkey, edge, limit, paused, sync, neon];
+    let manage_devices = Button::new(tr("sync.manage_devices")).build(
+        ui,
+        theme,
+        "clipboard-manage-devices",
+        Message::Page(crate::page_id::PageId::Sync),
+    )?;
+    rows.push(
+        SettingRow::new(tr("sync.section_lan"))
+            .control(manage_devices)
+            .build(ui, theme)?,
+    );
     // 总开关关着也能清：关掉之后想把留下的历史删了，是最常见的情况
     let armed = page.settings.armed == Some(Action::ClearClipboard);
     let mut clear = Button::new(if armed {

@@ -19,5 +19,6 @@ pub mod more_themes;
 pub mod phrases;
 pub mod shortcuts;
 pub mod stats;
+pub mod sync;
 pub mod vocabulary;
 pub mod words;

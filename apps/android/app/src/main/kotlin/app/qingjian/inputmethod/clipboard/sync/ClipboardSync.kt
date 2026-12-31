@@ -41,6 +41,22 @@ object ClipboardSync {
 
     val isRunning get() = running
 
+    @Volatile
+    var lastStatus: String = ""
+        private set
+
+    @Volatile
+    var lastError: String = ""
+        private set
+
+    /** 主动触发一次同步刷新（打开剪贴板面板或设备页时调用）。 */
+    fun refreshNow(context: Context) {
+        apply(context)
+        if (running) {
+            runCatching { Native.clipboardSyncChanged() }
+        }
+    }
+
     fun enabled(context: Context) = Settings.preferences(context).getBoolean(KEY_ENABLED, false)
 
     fun neonEnabled(context: Context) = Settings.preferences(context).getBoolean(KEY_NEON, true)
@@ -112,6 +128,20 @@ object ClipboardSync {
             val json = runCatching { Native.clipboardSyncPoll(POLL_MILLIS) }.getOrNull() ?: continue
             val event = runCatching { JSONObject(json) }.getOrNull() ?: continue
             val type = event.optString("type")
+            when (type) {
+                "started" -> {
+                    lastStatus = "同步中…"
+                    lastError = ""
+                }
+                "finished" -> {
+                    lastStatus = "上次同步成功"
+                    lastError = ""
+                }
+                "failed" -> {
+                    lastStatus = "上次同步失败"
+                    lastError = "连接或传输失败，请确认设备在同一局域网"
+                }
+            }
             if (type == "finished" && !event.isNull("text")) putOnClipboard(context, event.getString("text"))
             main.post { listeners.toList().forEach { it.onSyncEvent(type, event) } }
         }

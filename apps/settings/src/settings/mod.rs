@@ -13,6 +13,7 @@ mod navigation;
 pub mod phrases;
 mod search;
 mod shortcuts;
+mod sync;
 pub mod themes;
 mod transfer;
 mod user_words_check;
@@ -264,6 +265,12 @@ pub struct Settings {
 
     /// Windows 的系统 Ctrl + Space 开着；别的平台总是 `false`。打开窗口时读一次，改了再读。
     pub ctrl_space: bool,
+
+    /// 同步页通过命名管道从剪贴板进程拉取的最新局域网设备快照。
+    pub clip_sync: crate::jobs::clip_sync_ctl::ClipCtlSnapshot,
+
+    /// 同步页最近一次 IPC 错误提示。
+    pub clip_sync_error: Option<String>,
 }
 
 #[cfg(windows)]
@@ -414,6 +421,8 @@ impl Settings {
             window: None,
             search: Search::default(),
             ctrl_space: system_ctrl_space(),
+            clip_sync: crate::jobs::clip_sync_ctl::ClipCtlSnapshot::default(),
+            clip_sync_error: None,
         }
         .with_fields();
         settings.sync_translation_branch();

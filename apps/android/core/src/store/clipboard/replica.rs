@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use qingjian_clipboard_sync::record::content_id;
 use qingjian_clipboard_sync::{MAX_STAMPS, Record, RecordKind, Replica, Stamp, SyncError};
-use qingjian_learning::{ClipboardEntry, ClipboardHistory, MAX_CLIPBOARD_TEXT_CHARS};
+use qingjian_learning::{
+    ClipboardEntry, ClipboardFileEntry, ClipboardHistory, MAX_CLIPBOARD_TEXT_CHARS,
+};
 use serde::{Deserialize, Serialize};
 
 use super::LOCK;
@@ -73,6 +75,9 @@ fn entry_id(
     entry: &ClipboardEntry,
     state: &mut State,
 ) -> Option<String> {
+    if let Some(record_id) = &entry.record_id {
+        return Some(record_id.clone());
+    }
     let Some(name) = &entry.image else {
         return Some(content_id(RecordKind::Text, entry.text.as_bytes()));
     };
@@ -100,7 +105,9 @@ pub(super) fn mark_deleted(directory: &Path, index: usize) {
         Known {
             at: now_millis(),
             status: Status::Deleted,
-            kind: if entry.image.is_some() {
+            kind: if entry.is_files() {
+                RecordKind::File
+            } else if entry.image.is_some() {
                 RecordKind::Image
             } else {
                 RecordKind::Text
@@ -139,7 +146,9 @@ impl HistoryReplica {
                 .filter(|known| known.at.div_euclid(1000) == entry.at)
                 .map_or(entry.at * 1000, |known| known.at);
             // 面板刚删、历史还没写完的那一刻不会走到这里：删除和对账都在同一把锁里
-            let kind = if entry.image.is_some() {
+            let kind = if entry.is_files() {
+                RecordKind::File
+            } else if entry.image.is_some() {
                 RecordKind::Image
             } else {
                 RecordKind::Text
@@ -264,6 +273,21 @@ impl Replica for HistoryReplica {
             RecordKind::Image => history
                 .merge_image_at(&record.image, &record.extension, seconds)
                 .map_err(storage)?,
+            RecordKind::File => {
+                let files: Vec<ClipboardFileEntry> = record
+                    .files
+                    .iter()
+                    .map(|f| ClipboardFileEntry {
+                        name: f.name.clone(),
+                        size: f.size,
+                        sha256: f.sha256.clone(),
+                        saved_path: None,
+                    })
+                    .collect();
+                history
+                    .merge_files_at(&record.stamp.id, files, seconds)
+                    .map_err(storage)?
+            }
         };
         // 太长存不下的记成不要了：截断后 id 对不上，不这样每一轮都会再要一次
         let status = if stored {
@@ -273,6 +297,15 @@ impl Replica for HistoryReplica {
         };
         self.set_status(&mut state, &record, status);
         save_state(&self.directory, &state)
+    }
+
+    fn set_record_source(&mut self, peer_id: &str, record_id: &str) {
+        let _guard = LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
+        if let Ok(mut history) = self.open()
+            && let Err(error) = history.set_file_source(record_id, peer_id)
+        {
+            tracing::warn!(%error, "cannot persist file record source");
+        }
     }
 }
 

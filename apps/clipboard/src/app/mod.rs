@@ -121,6 +121,10 @@ pub struct ClipboardApp {
 
     /// 配对的结果，显示在设备页。
     pub(crate) pair_status: String,
+
+    ctl_bridge: Option<crate::ipc_ctl::CtlBridge>,
+
+    ctl_rx: Option<std::sync::mpsc::Receiver<crate::ipc_ctl::CtlCommand>>,
 }
 
 impl ClipboardApp {
@@ -146,6 +150,8 @@ impl ClipboardApp {
             showing_devices: false,
             pairing: Pairing::Idle,
             pair_status: String::new(),
+            ctl_bridge: None,
+            ctl_rx: None,
             paused: watch.settings.paused,
             edge: forced_edge.unwrap_or(watch.settings.edge),
             fixed_edge: forced_edge.is_some(),

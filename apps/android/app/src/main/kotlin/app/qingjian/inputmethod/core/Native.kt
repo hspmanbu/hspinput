@@ -169,6 +169,20 @@ internal object Native {
 
     external fun clipboardSyncUnpair(deviceId: String)
 
+    /** 列出已同步过来的远端文件记录（JSON 数组，多文件折叠）。 */
+    external fun clipboardSyncFiles(userDir: String): String?
+
+    /** 从已配对设备按需流式拉取文件并保存至 destPath；成功回空串，失败回错误文本。 */
+    external fun clipboardSyncPullFile(
+        userDir: String,
+        peerId: String,
+        recordId: String,
+        fileIndex: Int,
+        expectedSize: Long,
+        expectedSha256: String,
+        destPath: String,
+    ): String?
+
     /** 记一张复制的图片，回操作之后的列表 JSON。 */
     external fun clipboardAddImage(userDir: String, bytes: ByteArray, extension: String, limit: Int): String?
 

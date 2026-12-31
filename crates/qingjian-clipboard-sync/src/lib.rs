@@ -18,7 +18,7 @@ pub mod sync;
 pub use error::SyncError;
 pub use identity::Identity;
 pub use peers::{Peer, PeerBook};
-pub use record::{Record, RecordKind, Stamp};
+pub use record::{FileEntry, Record, RecordKind, Stamp};
 pub use service::{
     Nearby, PeerState, PeerStatus, ReceivedItem, SyncEvent, SyncOptions, SyncService,
 };

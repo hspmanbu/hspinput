@@ -25,13 +25,14 @@ pub enum PageId {
     Stats,
     Vocabulary,
     Advanced,
+    Sync,
     Experimental,
     About,
 }
 
 impl PageId {
     /// 侧栏列出的一级页。
-    pub const TOP: [Self; 12] = [
+    pub const TOP: [Self; 13] = [
         Self::Input,
         Self::Candidates,
         Self::Language,
@@ -42,12 +43,13 @@ impl PageId {
         Self::Stats,
         Self::Vocabulary,
         Self::Advanced,
+        Self::Sync,
         Self::Experimental,
         Self::About,
     ];
 
     /// 全部可访问的页（含下一级页），供搜索索引与文档校验遍历。
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Input,
         Self::Candidates,
         Self::Language,
@@ -67,13 +69,18 @@ impl PageId {
         Self::Stats,
         Self::Vocabulary,
         Self::Advanced,
+        Self::Sync,
         Self::Experimental,
         Self::About,
     ];
 
     /// `--page` 能直接打开的页；认不出的为 `None`。
     pub fn from_arg(name: &str) -> Option<Self> {
-        (name == "about").then_some(Self::About)
+        match name {
+            "about" => Some(Self::About),
+            "sync" => Some(Self::Sync),
+            _ => None,
+        }
     }
 
     /// 下一级页所属的上级页；一级页返回 `None`。
@@ -137,6 +144,7 @@ impl PageId {
             Self::Stats => tr("page.stats"),
             Self::Vocabulary => tr("page.vocabulary"),
             Self::Advanced => tr("page.advanced"),
+            Self::Sync => tr("page.sync"),
             Self::Experimental => tr("page.experimental"),
             Self::About => tr("page.about"),
         }
@@ -168,7 +176,7 @@ impl PageId {
             Self::Stats => Glyph::Stats,
             Self::Vocabulary => Glyph::Vocabulary,
             Self::Advanced => Glyph::Advanced,
-            Self::Experimental => Glyph::Experimental,
+            Self::Sync | Self::Experimental => Glyph::Experimental,
             Self::About => Glyph::About,
             Self::Phrases
             | Self::Learned

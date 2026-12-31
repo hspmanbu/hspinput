@@ -7,6 +7,7 @@ mod tests;
 
 mod command;
 mod event;
+mod file_transfer;
 mod hello;
 mod link;
 mod locked;
@@ -207,6 +208,30 @@ impl SyncService {
     /// 解除配对。只影响本机名单，对方再连会被拒。
     pub fn unpair(&self, device_id: &str) -> Result<(), SyncError> {
         lock(&self.shared.book).remove(device_id)
+    }
+
+    /// 按需向已配对设备流式拉取指定文件并写入 `dest_path`（无单文件大小上限，校验 SHA-256）。
+    #[allow(clippy::too_many_arguments)]
+    pub fn pull_file(
+        &self,
+        peer_id: &str,
+        record_id: &str,
+        index: usize,
+        expected_size: u64,
+        expected_sha256: &str,
+        dest_path: &std::path::Path,
+        on_progress: impl FnMut(u64, u64),
+    ) -> Result<(), SyncError> {
+        file_transfer::pull_file(
+            &self.shared,
+            peer_id,
+            record_id,
+            index,
+            expected_size,
+            expected_sha256,
+            dest_path,
+            on_progress,
+        )
     }
 
     pub fn device_id(&self) -> String {

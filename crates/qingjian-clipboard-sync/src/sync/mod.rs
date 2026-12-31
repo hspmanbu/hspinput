@@ -123,7 +123,12 @@ fn receive_records<S: Read + Write>(
         if &record.stamp.id != id || !announced || !record.is_consistent() {
             return Err(SyncError::Protocol("record does not match".to_owned()));
         }
+        let is_file = record.kind == crate::record::RecordKind::File && !record.stamp.deleted;
+        let peer_id = is_file.then(|| crate::peers::hex(channel.remote()));
         replica.apply(record)?;
+        if let Some(peer_id) = peer_id {
+            replica.set_record_source(&peer_id, id);
+        }
         applied = true;
     }
     if !applied {

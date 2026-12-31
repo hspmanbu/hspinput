@@ -27,10 +27,15 @@ class ClipboardImageProvider : ContentProvider() {
     override fun getType(uri: Uri): String = mimeOf(uri.lastPathSegment.orEmpty())
 
     private fun file(uri: Uri): File {
+        val segments = uri.pathSegments
         val name = uri.lastPathSegment ?: throw FileNotFoundException("没有文件名")
-        val dir = imageDir(requireNotNull(context))
+        val dir = if (segments.size >= 2 && segments[0] == "downloads") {
+            ClipboardFileSaver.targetDir()
+        } else {
+            imageDir(requireNotNull(context))
+        }
         val file = File(dir, name)
-        // 只认这个目录里的文件名，挡住 ../ 一类
+        // 只认对应目录里的文件名，挡住 ../ 一类
         if (file.parentFile?.canonicalPath != dir.canonicalPath || !file.isFile) throw FileNotFoundException(name)
         return file
     }
@@ -67,6 +72,9 @@ class ClipboardImageProvider : ContentProvider() {
 
         /** 图片文件（完整路径）对应的 content:// 地址。 */
         fun uriOf(path: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(File(path).name).build()
+
+        /** 已保存至 `/Download/hspinput` 的文件对应的 content:// 地址。 */
+        fun downloadUriOf(fileName: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("downloads").appendPath(fileName).build()
 
         fun mimeOf(name: String): String = when (name.substringAfterLast('.').lowercase()) {
             "jpg", "jpeg" -> "image/jpeg"

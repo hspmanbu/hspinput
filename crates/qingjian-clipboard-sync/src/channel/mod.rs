@@ -22,6 +22,9 @@ const MODE_PAIR: u8 = 2;
 /// 问对方是谁（扫描用），不加密、不要配对，回答只有 id、名字和型号。
 pub(crate) const MODE_INFO: u8 = 3;
 
+/// 按需流式拉取文件（走 Noise 加密通道，不限制单文件大小）。
+pub(crate) const MODE_FILE: u8 = 4;
+
 const SPAKE_CONTEXT: &[u8] = b"qingjian-clipboard-pair-v1";
 
 const PAIR_CONFIRM: &[u8] = b"paired";
@@ -39,6 +42,7 @@ pub enum Opening {
     Sync,
     Pair,
     Info,
+    File,
 }
 
 pub(crate) fn noise_params(with_psk: bool) -> NoiseParams {
@@ -76,6 +80,21 @@ pub fn connect<S: Read + Write>(
     }
 }
 
+/// 发起流式文件拉取连接（与 [`connect`] 相同，仅首字节为 `MODE_FILE`）。
+pub fn connect_file<S: Read + Write>(
+    mut stream: S,
+    identity: &Identity,
+    known: impl Fn(&[u8; 32]) -> bool,
+) -> Result<SecureChannel<S>, SyncError> {
+    stream.write_all(&[MODE_FILE])?;
+    let channel = SecureChannel::handshake(stream, identity, None, true)?;
+    if known(channel.remote()) {
+        Ok(channel)
+    } else {
+        Err(SyncError::UnknownPeer)
+    }
+}
+
 /// 读连接开头那个字节，再决定调 [`accept`] 还是 [`pair_host`]。
 pub fn read_opening<S: Read>(stream: &mut S) -> Result<Opening, SyncError> {
     let mut mode = [0_u8; 1];
@@ -84,6 +103,7 @@ pub fn read_opening<S: Read>(stream: &mut S) -> Result<Opening, SyncError> {
         MODE_SYNC => Ok(Opening::Sync),
         MODE_PAIR => Ok(Opening::Pair),
         MODE_INFO => Ok(Opening::Info),
+        MODE_FILE => Ok(Opening::File),
         other => Err(SyncError::Protocol(format!("unknown mode {other}"))),
     }
 }

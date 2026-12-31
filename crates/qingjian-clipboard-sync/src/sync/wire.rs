@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::SyncError;
-use crate::record::{Record, RecordKind, Stamp};
+use crate::record::{FileEntry, Record, RecordKind, Stamp};
 
 #[derive(Serialize, Deserialize)]
 struct Header {
@@ -14,6 +14,9 @@ struct Header {
     text: String,
 
     extension: String,
+
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    files: Vec<FileEntry>,
 }
 
 pub(super) fn encode_record(record: &Record) -> Result<Vec<u8>, SyncError> {
@@ -22,6 +25,7 @@ pub(super) fn encode_record(record: &Record) -> Result<Vec<u8>, SyncError> {
         kind: record.kind,
         text: record.text.clone(),
         extension: record.extension.clone(),
+        files: record.files.clone(),
     })?;
     let length = u32::try_from(header.len())
         .map_err(|_| SyncError::Protocol("record header too large".to_owned()))?;
@@ -47,5 +51,6 @@ pub(super) fn decode_record(message: &[u8]) -> Result<Record, SyncError> {
         text: header.text,
         image: image.to_vec(),
         extension: header.extension,
+        files: header.files,
     })
 }

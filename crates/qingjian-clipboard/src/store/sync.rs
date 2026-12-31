@@ -1,10 +1,12 @@
 //! 存储的同步一面：每条多一个按内容算的 `sync_id`，各设备各自复制的同样内容才认得出是同一条。
 //! 文件不同步（路径到别的设备没有意义），所以没有 `sync_id`。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use qingjian_clipboard_sync::record::content_id;
-use qingjian_clipboard_sync::{MAX_STAMPS, Record, RecordKind, Replica, Stamp, SyncError};
+use qingjian_clipboard_sync::{
+    FileEntry, MAX_STAMPS, Record, RecordKind, Replica, Stamp, SyncError,
+};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{ClipStore, SCHEMA_VERSION, SELECT_ITEM, read_item};
@@ -23,10 +25,47 @@ pub type ImageDecoder = fn(&[u8]) -> Option<(Vec<u8>, Vec<u8>)>;
 
 fn id_of(kind: ClipKind, text: &str, png: Option<&[u8]>) -> Option<String> {
     match kind {
-        ClipKind::Files => None,
+        ClipKind::Files => {
+            let entries = regular_file_entries(text);
+            if entries.is_empty() {
+                return None;
+            }
+            let meta = serde_json::to_vec(&entries).ok()?;
+            Some(content_id(RecordKind::File, &meta))
+        }
         ClipKind::Image => png.map(|png| content_id(RecordKind::Image, png)),
         _ => Some(content_id(RecordKind::Text, text.as_bytes())),
     }
+}
+
+/// 从剪贴板文件列表文本（一行一个路径）提取所有普通文件的元数据；文件夹跳过（暂不支持同步）。
+fn regular_file_entries(text: &str) -> Vec<FileEntry> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .filter_map(|line| {
+            let path = Path::new(line);
+            let meta = std::fs::metadata(path).ok()?;
+            if !meta.is_file() {
+                return None;
+            }
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            Some(FileEntry {
+                name,
+                size: meta.len(),
+                sha256: String::new(),
+            })
+        })
+        .collect()
+}
+
+fn regular_file_paths(text: &str) -> Vec<PathBuf> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_file())
+        .collect()
 }
 
 pub(super) fn capture_id(capture: &Capture) -> Option<String> {
@@ -132,6 +171,14 @@ impl StoreReplica {
         )?;
         let capture = match record.kind {
             RecordKind::Text => Capture::text(record.text, String::new(), Vec::new()),
+            RecordKind::File => {
+                // 远端发来的文件记录只存展示用名称列表（不落盘大文件；Windows 端同样按普通条目呈现）
+                let lines: Vec<String> = record.files.iter().map(|f| f.name.clone()).collect();
+                let total: u64 = record.files.iter().map(|f| f.size).sum();
+                let capture = Capture::files(&lines, Vec::new(), String::new(), Some(total));
+                self.store.add(&capture, at)?;
+                return Ok(());
+            }
             RecordKind::Image => {
                 let Some((png, thumbnail)) = (self.decode)(&record.image) else {
                     tracing::info!(%id, "received image cannot be decoded");
@@ -193,6 +240,7 @@ impl StoreReplica {
             let kind = match record.kind {
                 RecordKind::Text => ClipKind::Text,
                 RecordKind::Image => ClipKind::Image,
+                RecordKind::File => ClipKind::Files,
             };
             transaction.execute(
                 "INSERT INTO items
@@ -234,10 +282,10 @@ impl StoreReplica {
             return Ok(None);
         };
         let kind = ClipKind::parse(&kind);
-        let record_kind = if kind == ClipKind::Image {
-            RecordKind::Image
-        } else {
-            RecordKind::Text
+        let record_kind = match kind {
+            ClipKind::Image => RecordKind::Image,
+            ClipKind::Files => RecordKind::File,
+            _ => RecordKind::Text,
         };
         if deleted {
             let stamp = Stamp {
@@ -250,6 +298,10 @@ impl StoreReplica {
         }
         Ok(match record_kind {
             RecordKind::Text => Some(Record::text(text, at)),
+            RecordKind::File => {
+                let entries = regular_file_entries(&text);
+                (!entries.is_empty()).then(|| Record::files(entries, at))
+            }
             RecordKind::Image => {
                 let original = self.store.format(&item, FORMAT_SYNC_ORIGINAL)?;
                 let extension = self
@@ -299,6 +351,20 @@ impl Replica for StoreReplica {
         } else {
             self.apply_live(record).map_err(storage)
         }
+    }
+
+    fn file_path(&self, id: &str, index: usize) -> Option<PathBuf> {
+        let text: String = self
+            .store
+            .connection
+            .query_row(
+                "SELECT text FROM items WHERE sync_id = ?1 AND kind = 'files' AND deleted = 0 LIMIT 1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()??;
+        regular_file_paths(&text).into_iter().nth(index)
     }
 }
 

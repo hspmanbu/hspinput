@@ -30,6 +30,8 @@ impl Settings {
             | FieldId::GlossSearch
             | FieldId::VocabularySearch
             | FieldId::ThemeSearch => String::new(),
+            FieldId::SyncDeviceName => self.config.clipboard.device_name.clone(),
+            FieldId::SyncPairAddress | FieldId::SyncPairCode => String::new(),
             FieldId::PhraseCode
             | FieldId::PhraseWeight
             | FieldId::PhraseComment
@@ -89,6 +91,12 @@ impl Settings {
                 }
             }
             FieldId::FuzzyCustom => self.commit_fuzzy_custom(&text),
+            FieldId::SyncDeviceName => {
+                if text != self.config.clipboard.device_name {
+                    self.write("clipboard", "device_name", text);
+                }
+            }
+            FieldId::SyncPairAddress | FieldId::SyncPairCode => return,
             FieldId::PhraseCode
             | FieldId::PhraseWeight
             | FieldId::PhraseComment
