@@ -4,11 +4,29 @@ use super::breeds::{BreedMarking, BreedPalette};
 use super::face::{Expression, draw_breed_markings, draw_face};
 use super::sdf::{
     draw_ear, draw_segment, fill_circle, fill_ellipse_alpha, fill_grad_stroke_ellipse,
-    fill_grad_stroke_rrect, fill_rrect, fill_rrect_alpha, fill_stroke_ellipse,
+    fill_grad_stroke_rrect, fill_rrect, fill_rrect_alpha, fill_stroke_ellipse, stroke_circle_alpha,
 };
 
-/// 绘制一帧小猫主体、尾巴、桌面、65% 迷你机械键盘与左右爪。
-#[allow(clippy::too_many_arguments)]
+/// 一帧的场景动态参数（30 FPS 平滑插值驱动）。
+pub(super) struct ScenePose {
+    pub(super) expr: Expression,
+    pub(super) blush_strength: f32,
+    pub(super) gaze_x: f32,
+    pub(super) head_dx: f32,
+    pub(super) bob_y: f32,
+    pub(super) ear_l_twitch: f32,
+    pub(super) ear_r_twitch: f32,
+    pub(super) tail_swing: f32,
+    /// `(x, y, press_strength 0..1)`
+    pub(super) left_paw: (f32, f32, f32),
+    pub(super) right_paw: (f32, f32, f32),
+    pub(super) active_key: Option<(u8, u8)>,
+    /// 键帽按下扩散涟漪：`((cx, cy), progress 0..1)`
+    pub(super) key_ripple: Option<((f32, f32), f32)>,
+    pub(super) privacy_cover: bool,
+}
+
+/// 绘制一帧小猫主体、尾巴、桌面、65% 迷你机械键盘与左右爪（所有坐标相对逻辑画布顶部留白 +8pt）。
 pub(super) fn draw_scene(
     pixels: &mut [u8],
     w: i32,
@@ -16,28 +34,22 @@ pub(super) fn draw_scene(
     scale: f32,
     pal: &BreedPalette,
     dark: bool,
-    expr: Expression,
-    blush_strength: f32,
-    gaze_x: f32,
-    bob_y: f32,
-    tail_swing: f32,
-    left_paw: (f32, f32, bool),
-    right_paw: (f32, f32, bool),
-    active_key: Option<(u8, u8)>,
-    privacy_cover: bool,
+    pose: &ScenePose,
 ) {
     let s = |v: f32| v * scale;
+    // 顶部预留 8pt 给上升渐隐的字母气泡，避免触顶裁切
+    let oy = 8.0;
 
     // 1. 优雅摆动的猫尾（从右肩后方自然弯起）
-    draw_tail(pixels, w, h, scale, pal, tail_swing, bob_y);
+    draw_tail(pixels, w, h, scale, pal, pose.tail_swing, pose.bob_y, oy);
 
     // 2. 背后软糯猫身（带渐变毛色与胸毛）
-    let body_y = 66.0 + bob_y * 0.6;
+    let body_y = oy + 66.0 + pose.bob_y * 0.6;
     fill_grad_stroke_ellipse(
         pixels,
         w,
         h,
-        s(88.0),
+        s(88.0 + pose.head_dx * 0.35),
         s(body_y),
         s(38.0),
         s(24.0),
@@ -51,7 +63,7 @@ pub(super) fn draw_scene(
             pixels,
             w,
             h,
-            s(88.0),
+            s(88.0 + pose.head_dx * 0.35),
             s(body_y + 4.0),
             s(18.0),
             s(14.0),
@@ -60,17 +72,20 @@ pub(super) fn draw_scene(
         );
     }
 
-    // 3. 左右尖圆耳朵（带内耳绒毛粉）
-    let ear_shift = bob_y;
+    // 3. 左右尖圆耳朵（带打字弹动与内耳绒毛粉）
+    let head_cx = 88.0 + pose.head_dx;
+    let head_cy = oy + 44.0 + pose.bob_y;
+    let ear_shift = oy + pose.bob_y;
+    let lx = pose.head_dx;
     draw_ear(
         pixels,
         w,
         h,
-        s(56.0),
+        s(56.0 + lx),
         s(34.0 + ear_shift),
-        s(42.0),
-        s(9.0 + ear_shift),
-        s(74.0),
+        s(42.0 + lx - pose.ear_l_twitch * 2.6),
+        s(9.0 + ear_shift + pose.ear_l_twitch * 3.8),
+        s(74.0 + lx),
         s(24.0 + ear_shift),
         pal.ear_outer,
         pal.outline,
@@ -81,11 +96,11 @@ pub(super) fn draw_scene(
         pixels,
         w,
         h,
-        s(102.0),
+        s(102.0 + lx),
         s(24.0 + ear_shift),
-        s(134.0),
-        s(9.0 + ear_shift),
-        s(120.0),
+        s(134.0 + lx + pose.ear_r_twitch * 2.6),
+        s(9.0 + ear_shift + pose.ear_r_twitch * 3.8),
+        s(120.0 + lx),
         s(34.0 + ear_shift),
         pal.ear_outer,
         pal.outline,
@@ -94,8 +109,6 @@ pub(super) fn draw_scene(
     );
 
     // 4. 圆润猫头 + 品种花纹（渐变填充 + 轮廓描边）
-    let head_cx = 88.0;
-    let head_cy = 44.0 + bob_y;
     fill_grad_stroke_ellipse(
         pixels,
         w,
@@ -124,7 +137,7 @@ pub(super) fn draw_scene(
     draw_breed_markings(pixels, w, h, scale, pal, head_cx, head_cy);
 
     // 5. 腮红（连打加速时明显泛红）
-    let cheek_alpha = (0.38 + blush_strength * 0.48).min(0.88);
+    let cheek_alpha = (0.38 + pose.blush_strength * 0.48).min(0.88);
     fill_ellipse_alpha(
         pixels,
         w,
@@ -149,19 +162,18 @@ pub(super) fn draw_scene(
     );
 
     // 6. 灵动大眼 + 鼻子 + ω 猫嘴 + 胡须
-    draw_face(pixels, w, h, scale, pal, head_cx, head_cy, expr, gaze_x);
+    draw_face(pixels, w, h, scale, pal, head_cx, head_cy, pose.expr, pose.gaze_x);
 
     // 7. 桌面台面（双层柔和立体台面，下缘预留 5 格状态条）
     let desk_top = if dark { [22, 36, 42] } else { [242, 248, 247] };
     let desk_bottom = if dark { [15, 28, 34] } else { [224, 238, 236] };
     let desk_rim = if dark { [42, 92, 88] } else { [152, 206, 200] };
-    // 底部柔和阴影
     fill_rrect_alpha(
         pixels,
         w,
         h,
         s(8.0),
-        s(76.0),
+        s(oy + 76.0),
         s(164.0),
         s(46.0),
         s(12.0),
@@ -173,7 +185,7 @@ pub(super) fn draw_scene(
         w,
         h,
         s(6.0),
-        s(70.0),
+        s(oy + 70.0),
         s(168.0),
         s(50.0),
         s(11.0),
@@ -182,13 +194,12 @@ pub(super) fn draw_scene(
         desk_rim,
         s(1.3),
     );
-    // 台面上沿青绿呼吸光条（呼应 H输入 品牌色）
     fill_rrect_alpha(
         pixels,
         w,
         h,
         s(16.0),
-        s(71.2),
+        s(oy + 71.2),
         s(148.0),
         s(1.6),
         s(0.8),
@@ -196,11 +207,26 @@ pub(super) fn draw_scene(
         0.55,
     );
 
-    // 8. 迷你 65% 机械键盘（3 排键帽 + 按下高亮灯效）
-    draw_mini_keyboard(pixels, w, h, scale, dark, active_key);
+    // 8. 迷你 65% 机械键盘（3 排键帽 + 按下高亮灯效 + 扩散涟漪）
+    draw_mini_keyboard(pixels, w, h, scale, dark, oy, pose.active_key);
+    if let Some(((rx, ry), t)) = pose.key_ripple {
+        let radius = 3.2 + t * 10.5;
+        let alpha = (1.0 - t).powf(1.6) * 0.65;
+        stroke_circle_alpha(
+            pixels,
+            w,
+            h,
+            s(rx),
+            s(oy + ry),
+            s(radius),
+            s(1.5),
+            [20, 210, 190],
+            alpha,
+        );
+    }
 
-    // 9. 左右手臂与小爪子（隐私模式举爪捂脸，打字模式精准敲击键区）
-    if privacy_cover {
+    // 9. 左右手臂与小爪子（隐私模式举爪捂脸，打字模式弹性弧线落爪）
+    if pose.privacy_cover {
         draw_paw(
             pixels,
             w,
@@ -211,7 +237,7 @@ pub(super) fn draw_scene(
             head_cy + 14.0,
             head_cx - 14.0,
             head_cy + 1.0,
-            true,
+            1.0,
             true,
         );
         draw_paw(
@@ -224,7 +250,7 @@ pub(super) fn draw_scene(
             head_cy + 14.0,
             head_cx + 14.0,
             head_cy + 1.0,
-            true,
+            1.0,
             true,
         );
     } else {
@@ -234,11 +260,11 @@ pub(super) fn draw_scene(
             h,
             scale,
             pal,
-            56.0,
-            66.0 + bob_y * 0.5,
-            left_paw.0,
-            left_paw.1,
-            left_paw.2,
+            56.0 + pose.head_dx * 0.3,
+            oy + 66.0 + pose.bob_y * 0.5,
+            pose.left_paw.0,
+            oy + pose.left_paw.1,
+            pose.left_paw.2,
             false,
         );
         draw_paw(
@@ -247,16 +273,17 @@ pub(super) fn draw_scene(
             h,
             scale,
             pal,
-            120.0,
-            66.0 + bob_y * 0.5,
-            right_paw.0,
-            right_paw.1,
-            right_paw.2,
+            120.0 + pose.head_dx * 0.3,
+            oy + 66.0 + pose.bob_y * 0.5,
+            pose.right_paw.0,
+            oy + pose.right_paw.1,
+            pose.right_paw.2,
             false,
         );
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_tail(
     pixels: &mut [u8],
     w: i32,
@@ -265,11 +292,12 @@ fn draw_tail(
     pal: &BreedPalette,
     swing: f32,
     bob_y: f32,
+    oy: f32,
 ) {
     let s = |v: f32| v * scale;
-    let p0 = (122.0, 68.0 + bob_y * 0.4);
-    let p1 = (148.0 + swing * 4.5, 58.0 + bob_y * 0.3);
-    let p2 = (146.0 + swing * 9.0, 32.0 + bob_y * 0.2);
+    let p0 = (122.0, oy + 68.0 + bob_y * 0.4);
+    let p1 = (148.0 + swing * 5.2, oy + 58.0 + bob_y * 0.3);
+    let p2 = (146.0 + swing * 10.5, oy + 32.0 + bob_y * 0.2);
     let steps = 22;
     let mut prev = p0;
     for i in 1..=steps {
@@ -328,11 +356,12 @@ fn draw_mini_keyboard(
     h: i32,
     scale: f32,
     dark: bool,
+    oy: f32,
     active_key: Option<(u8, u8)>,
 ) {
     let s = |v: f32| v * scale;
     let kb_x = 34.0;
-    let kb_y = 66.0;
+    let kb_y = oy + 66.0;
     let kb_w = 112.0;
     let kb_h = 26.0;
     let chassis_top = if dark { [34, 44, 52] } else { [226, 234, 236] };
@@ -429,7 +458,7 @@ fn draw_keycap(
     fill_rrect(pixels, w, h, s(x), s(y + dy), s(kw), s(kh), s(1.6), fill);
 }
 
-/// 绘制手臂 + 软萌小爪子（带拍下挤压与粉嫩肉球）。
+/// 绘制手臂 + 软萌小爪子（带连续弹性挤压与粉嫩肉球）。
 #[allow(clippy::too_many_arguments)]
 fn draw_paw(
     pixels: &mut [u8],
@@ -441,10 +470,11 @@ fn draw_paw(
     sy: f32,
     px: f32,
     py: f32,
-    pressed: bool,
+    press: f32,
     show_beans: bool,
 ) {
     let s = |v: f32| v * scale;
+    let p = press.clamp(0.0, 1.0);
     // 手臂描边与毛色
     draw_segment(
         pixels,
@@ -458,8 +488,9 @@ fn draw_paw(
         pal.outline,
     );
     draw_segment(pixels, w, h, s(sx), s(sy), s(px), s(py), s(8.6), pal.paw);
-    // 爪端肉垫轮廓（按下时微微压扁）
-    let (rx, ry) = if pressed { (9.6, 6.2) } else { (8.6, 6.8) };
+    // 爪端肉垫轮廓（按下时弹性压扁）
+    let rx = 8.6 + p * 1.3;
+    let ry = 6.8 - p * 0.9;
     fill_stroke_ellipse(
         pixels,
         w,
@@ -472,7 +503,8 @@ fn draw_paw(
         pal.outline,
         s(1.5),
     );
-    if show_beans || !pressed {
+    if show_beans || p < 0.45 {
+        let bean_alpha = if show_beans { 0.88 } else { 0.85 * (1.0 - p) };
         fill_ellipse_alpha(
             pixels,
             w,
@@ -482,7 +514,7 @@ fn draw_paw(
             s(3.1),
             s(2.2),
             pal.paw_pad,
-            0.85,
+            bean_alpha,
         );
         for (dx, dy) in [(-3.4, -1.5), (0.0, -2.5), (3.4, -1.5)] {
             fill_circle(pixels, w, h, s(px + dx), s(py + dy), s(1.25), pal.paw_pad);

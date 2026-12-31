@@ -51,13 +51,14 @@ class VoiceSettingsActivity : PageActivity() {
     }
 
     private var downloadStatus: String? = null
+    private var lastDownloadError: String? = null
 
     private fun offlineRows(config: VoiceConfig): List<View> {
         val installed = OfflineVoiceModel.isInstalled(this)
-        val status = downloadStatus ?: if (installed) {
+        val status = downloadStatus ?: lastDownloadError ?: if (installed) {
             "已下载（${OfflineVoiceModel.installedSizeText(this)}）· 空闲 60 秒自动释放内存"
         } else {
-            "未下载 SenseVoiceSmall (int8) + Silero VAD"
+            "未下载（约 230 MB）"
         }
         return listOf(
             ui.input(R.string.voice_model_repo, config.modelRepoUrl, config.modelRepoUrl, secret = false) {
@@ -71,15 +72,16 @@ class VoiceSettingsActivity : PageActivity() {
                 secret = true,
             ) {
                 VoiceConfig.saveModelToken(this, it)
+                lastDownloadError = null
+                rebuild()
                 Notice.show(
                     this,
                     ui,
                     if (it.trim().isEmpty()) "已清除下载口令" else "下载口令已加密保存",
                     Notice.Kind.OK,
                 )
-                rebuild()
             },
-            ui.row("离线模型状态", status),
+            ui.row("模型状态", status),
             ui.pills(
                 listOfNotNull(
                     if (OfflineVoiceModel.downloading) "下载中…" else if (installed) "更新 / 校验模型" else "下载模型",
@@ -88,6 +90,7 @@ class VoiceSettingsActivity : PageActivity() {
                 listOf(!OfflineVoiceModel.downloading, true),
             ) { idx ->
                 if (idx == 0) {
+                    lastDownloadError = null
                     downloadStatus = "准备下载…"
                     rebuild()
                     OfflineVoiceModel.download(
@@ -98,15 +101,17 @@ class VoiceSettingsActivity : PageActivity() {
                         onDone = { ok, msg ->
                             runOnUiThread {
                                 downloadStatus = null
-                                Notice.show(this, ui, msg, if (ok) Notice.Kind.OK else Notice.Kind.FAIL)
+                                lastDownloadError = if (ok) null else msg
                                 rebuild()
+                                Notice.show(this, ui, msg, if (ok) Notice.Kind.OK else Notice.Kind.FAIL)
                             }
                         },
                     )
                 } else {
                     OfflineVoiceModel.delete(this)
-                    Notice.show(this, ui, "已删除离线语音模型", Notice.Kind.OK)
+                    lastDownloadError = null
                     rebuild()
+                    Notice.show(this, ui, "已删除离线语音模型", Notice.Kind.OK)
                 }
             },
         )

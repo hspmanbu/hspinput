@@ -248,6 +248,87 @@ pub(super) fn fill_grad_stroke_rrect(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub(super) fn fill_stroke_rrect_alpha(
+    pixels: &mut [u8],
+    w: i32,
+    h: i32,
+    x: f32,
+    y: f32,
+    rw: f32,
+    rh: f32,
+    r: f32,
+    fill: [u8; 3],
+    stroke: [u8; 3],
+    stroke_w: f32,
+    alpha: f32,
+) {
+    let alpha = alpha.clamp(0.0, 1.0);
+    if alpha <= 0.002 {
+        return;
+    }
+    let cx = x + rw * 0.5;
+    let cy = y + rh * 0.5;
+    let hx = rw * 0.5;
+    let hy = rh * 0.5;
+    let r = r.min(hx).min(hy);
+    let pad = stroke_w + 2.0;
+    let x0 = (x - pad).floor().max(0.0) as i32;
+    let y0 = (y - pad).floor().max(0.0) as i32;
+    let x1 = (x + rw + pad).ceil().min((w - 1) as f32) as i32;
+    let y1 = (y + rh + pad).ceil().min((h - 1) as f32) as i32;
+    for py in y0..=y1 {
+        let fy = py as f32 + 0.5;
+        for px in x0..=x1 {
+            let d = rrect_sdf(px as f32 + 0.5, fy, cx, cy, hx, hy, r);
+            let outer = (0.5 - (d - stroke_w * 0.5)).clamp(0.0, 1.0);
+            let inner = (0.5 - (d + stroke_w * 0.5)).clamp(0.0, 1.0);
+            let ring = (outer - inner).max(0.0);
+            if ring > 0.001 {
+                blend_px(pixels, w, px, py, stroke, ring * alpha);
+            }
+            if inner > 0.001 {
+                blend_px(pixels, w, px, py, fill, inner * alpha);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn stroke_circle_alpha(
+    pixels: &mut [u8],
+    w: i32,
+    h: i32,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    stroke_w: f32,
+    rgb: [u8; 3],
+    alpha: f32,
+) {
+    let alpha = alpha.clamp(0.0, 1.0);
+    if alpha <= 0.002 {
+        return;
+    }
+    let half = stroke_w * 0.5;
+    let pad = r + half + 1.5;
+    let x0 = (cx - pad).floor().max(0.0) as i32;
+    let y0 = (cy - pad).floor().max(0.0) as i32;
+    let x1 = (cx + pad).ceil().min((w - 1) as f32) as i32;
+    let y1 = (cy + pad).ceil().min((h - 1) as f32) as i32;
+    for y in y0..=y1 {
+        let dy = y as f32 + 0.5 - cy;
+        for x in x0..=x1 {
+            let dx = x as f32 + 0.5 - cx;
+            let dist = ((dx * dx + dy * dy).sqrt() - r).abs() - half;
+            let cov = (0.5 - dist).clamp(0.0, 1.0) * alpha;
+            if cov > 0.001 {
+                blend_px(pixels, w, x, y, rgb, cov);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_segment(
     pixels: &mut [u8],
     w: i32,
@@ -259,6 +340,26 @@ pub(super) fn draw_segment(
     thickness: f32,
     rgb: [u8; 3],
 ) {
+    draw_segment_alpha(pixels, w, h, ax, ay, bx, by, thickness, rgb, 1.0);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_segment_alpha(
+    pixels: &mut [u8],
+    w: i32,
+    h: i32,
+    ax: f32,
+    ay: f32,
+    bx: f32,
+    by: f32,
+    thickness: f32,
+    rgb: [u8; 3],
+    alpha: f32,
+) {
+    let alpha = alpha.clamp(0.0, 1.0);
+    if alpha <= 0.002 {
+        return;
+    }
     let r = thickness * 0.5;
     let x0 = (ax.min(bx) - r - 1.5).floor().max(0.0) as i32;
     let y0 = (ay.min(by) - r - 1.5).floor().max(0.0) as i32;
@@ -275,7 +376,7 @@ pub(super) fn draw_segment(
             let dx = px - (ax + vx * t);
             let dy = py - (ay + vy * t);
             let d = (dx * dx + dy * dy).sqrt() - r;
-            blend_px(pixels, w, x, y, rgb, 0.5 - d);
+            blend_px(pixels, w, x, y, rgb, (0.5 - d).clamp(0.0, 1.0) * alpha);
         }
     }
 }

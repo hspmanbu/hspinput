@@ -180,11 +180,11 @@ async fn download_one(
     let mut done = 0_u64;
     let mut last_pct: Option<u8> = None;
 
-    while let Some(chunk) = resp
-        .chunk()
-        .await
-        .map_err(|e| format!("读取响应流失败：{e}"))?
-    {
+    while let Some(chunk) = resp.chunk().await.map_err(|e| {
+        format!(
+            "读取响应流失败（已收 {done} / 预期 {total} 字节，请检查服务端文件权限 chmod -R a+rX）：{e}"
+        )
+    })? {
         file.write_all(&chunk)
             .map_err(|e| format!("写入模型文件失败：{e}"))?;
         hasher.update(&chunk);
@@ -196,6 +196,12 @@ async fn download_one(
                 on_pct(pct);
             }
         }
+    }
+    if total > 0 && done != total {
+        let _ = std::fs::remove_file(tmp);
+        return Err(format!(
+            "服务端提前中断传输（已收 {done} / 预期 {total} 字节，请检查服务端文件读权限 chmod -R a+rX）"
+        ));
     }
     file.flush().map_err(|e| format!("刷盘失败：{e}"))?;
     drop(file);

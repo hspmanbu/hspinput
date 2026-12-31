@@ -182,6 +182,9 @@ object OfflineVoiceModel {
                     }
                 }
             }
+            if (total > 0 && done != total) {
+                error("服务端提前中断传输（已收 $done / 预期 $total 字节，请检查服务端文件读权限 chmod -R a+rX）")
+            }
             if (expectedSha256.isNotEmpty()) {
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!actual.equals(expectedSha256, ignoreCase = true)) {

@@ -475,6 +475,7 @@
     <string name="sync_next">下一步</string>
     <string name="sync_pair_action">配对</string>
     <string name="game_link_note">横屏打字时换成半透明的悬浮小键盘</string>
+    <string name="section_sync">同步</string>
     <string name="page_webdav_sync">WebDAV 加密同步</string>
     <string name="webdav_intro">支持 HTTP 与 HTTPS；使用独立同步密码进行 ChaCha20-Poly1305 端到端加密，密码与同步密码仅存于本机 Keystore。</string>
     <string name="webdav_url">服务器地址</string>
@@ -483,9 +484,9 @@
     <string name="webdav_password">WebDAV 密码</string>
     <string name="webdav_sync_password">独立同步密码</string>
     <string name="webdav_interval">定时间隔</string>
-    <string name="voice_provider_offline">离线识别（SenseVoiceSmall int8 + Silero VAD）</string>
-    <string name="voice_offline_note">完全在本机离线识别，打开时懒加载、空闲 60 秒自动释放内存。可填自建镜像仓库加速下载 model.int8.onnx、tokens.txt 与 silero_vad.onnx。</string>
-    <string name="voice_model_repo">离线模型仓库地址</string>
+    <string name="voice_provider_offline">离线识别（本地）</string>
+    <string name="voice_offline_note">完全在本机离线识别（SenseVoiceSmall int8 + Silero VAD），打开时懒加载、空闲 60 秒自动释放内存。可填自建镜像仓库加速下载。</string>
+    <string name="voice_model_repo">仓库地址</string>
     <string name="voice_model_token">下载口令（选填）</string>
     <string name="export_short_note">学过的词、生词本、统计和常用语打包成一个 zip，不含剪贴板和导入的词库</string>
     <string name="logs_export_short_note">日志、设置和机型信息打包成一个文件，反馈问题时附上；不含密钥</string>

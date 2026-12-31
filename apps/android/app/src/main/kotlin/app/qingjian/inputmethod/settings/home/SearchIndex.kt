@@ -16,6 +16,7 @@ import app.qingjian.inputmethod.settings.page.InputSettingsActivity
 import app.qingjian.inputmethod.settings.page.KeyboardSettingsActivity
 import app.qingjian.inputmethod.settings.page.VocabularyActivity
 import app.qingjian.inputmethod.settings.page.VoiceSettingsActivity
+import app.qingjian.inputmethod.settings.page.WebdavSettingsActivity
 
 /**
  * 首页搜索的索引：每页能搜到的设置项（标题与说明）。标题命中排在前面，只有说明命中的摘出说明里那一段。
@@ -115,6 +116,11 @@ object SearchIndex {
             R.string.sync_enabled_title to R.string.sync_enabled_note,
             R.string.sync_neon_title to R.string.sync_neon_note,
             R.string.sync_device_name to null,
+        ) + page(
+            WebdavSettingsActivity::class.java, R.string.page_webdav_sync,
+            R.string.page_webdav_sync to R.string.webdav_intro,
+            R.string.webdav_url to null,
+            R.string.webdav_interval to null,
         ) + page(
             CloudSettingsActivity::class.java, R.string.section_cloud,
             R.string.cloud_base_url to null,

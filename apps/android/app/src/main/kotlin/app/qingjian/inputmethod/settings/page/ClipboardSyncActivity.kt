@@ -128,15 +128,6 @@ class ClipboardSyncActivity : PageActivity(), ClipboardSync.Listener {
             ),
             ui.group("收到的文件（点击保存时流式拉取）", fileRows.ifEmpty { listOf(empty("暂无同步文件")) }),
             ui.group(
-                "跨端加密同步",
-                listOf(
-                    ui.row("WebDAV 加密同步", "支持 HTTP、独立密码加密、多档定时与词库/配置互通").apply {
-                        background = ui.pressable()
-                        setOnClickListener { startActivity(android.content.Intent(this@ClipboardSyncActivity, WebdavSettingsActivity::class.java)) }
-                    },
-                ),
-            ),
-            ui.group(
                 getString(R.string.sync_this_device),
                 listOf(
                     ui.input(R.string.sync_device_name, ClipboardSync.deviceName(this), prefs.getString(ClipboardSync.KEY_DEVICE_NAME, "").orEmpty(), false) {

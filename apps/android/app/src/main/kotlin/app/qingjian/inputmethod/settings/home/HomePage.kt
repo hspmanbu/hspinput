@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import app.qingjian.inputmethod.R
 import app.qingjian.inputmethod.clipboard.sync.ClipboardSync
+import app.qingjian.inputmethod.clipboard.sync.WebdavSync
 import app.qingjian.inputmethod.cloud.CloudConfig
 import app.qingjian.inputmethod.core.BundledData
 import app.qingjian.inputmethod.core.InputOptions
@@ -30,6 +31,7 @@ import app.qingjian.inputmethod.settings.page.AdvancedActivity
 import app.qingjian.inputmethod.settings.page.AppearanceActivity
 import app.qingjian.inputmethod.settings.page.CandidatesActivity
 import app.qingjian.inputmethod.settings.page.ClipboardSettingsActivity
+import app.qingjian.inputmethod.settings.page.ClipboardSyncActivity
 import app.qingjian.inputmethod.settings.page.CloudSettingsActivity
 import app.qingjian.inputmethod.settings.page.DictionariesActivity
 import app.qingjian.inputmethod.settings.page.InputSettingsActivity
@@ -37,6 +39,7 @@ import app.qingjian.inputmethod.settings.page.KeyboardSettingsActivity
 import app.qingjian.inputmethod.settings.page.StatsActivity
 import app.qingjian.inputmethod.settings.page.VocabularyActivity
 import app.qingjian.inputmethod.settings.page.VoiceSettingsActivity
+import app.qingjian.inputmethod.settings.page.WebdavSettingsActivity
 import app.qingjian.inputmethod.settings.widget.Screen
 import app.qingjian.inputmethod.settings.widget.SearchBox
 import app.qingjian.inputmethod.settings.widget.SettingsWidgets
@@ -77,6 +80,7 @@ class HomePage(
         ImeState.of(activity), settings.layout, settings.theme, settings.appearance, settings.inputOptions.learningLanguage,
         settings.inputOptions.vocabulary,
         settings.recordClipboard, settings.clipboardLimit, ClipboardSync.enabled(activity),
+        WebdavSync.enabled(activity),
         CloudConfig.load(activity).ready, VoiceConfig.load(activity).provider, UsageSummary.load(activity).todayHanzi,
         glossaryMissing(settings), AppUpdate.status(activity).passiveAvailable?.version,
     )
@@ -182,6 +186,23 @@ class HomePage(
                         if (settings.recordClipboard) activity.getString(R.string.clipboard_limit_value, settings.clipboardLimit) else activity.getString(R.string.value_off),
                         AMBER,
                     ) { open(ClipboardSettingsActivity::class.java) },
+                ),
+            ),
+            ui.group(
+                activity.getString(R.string.section_sync),
+                listOf(
+                    ui.entry(
+                        Icon.LOCK,
+                        R.string.page_webdav_sync,
+                        activity.getString(if (WebdavSync.enabled(activity)) R.string.value_on else R.string.value_off),
+                        TEAL,
+                    ) { open(WebdavSettingsActivity::class.java) },
+                    ui.entry(
+                        Icon.DEVICE,
+                        R.string.page_clipboard_sync,
+                        activity.getString(if (ClipboardSync.enabled(activity)) R.string.value_on else R.string.value_off),
+                        BLUE,
+                    ) { open(ClipboardSyncActivity::class.java) },
                 ),
             ),
             ui.group(
