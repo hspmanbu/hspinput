@@ -82,7 +82,7 @@ Source: "{#Repo}\target\release\qingjian-settings-legacy.exe"; DestDir: "{app}";
 ; 旧版设置程序自带一份 Windows App Runtime（自包含部署：Windows 10 上机器装的框架包用不了，见 docs\notes\windows-win10.md）；
 ; 文件由 build.ps1 按 settings-runtime.txt 从 target\release 挑进 target\installer\settings-runtime，必须与 exe 同级。
 Source: "{#Repo}\target\installer\settings-runtime\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#Repo}\target\installer\sherpa-runtime\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#Repo}\target\installer\sherpa-runtime\*.dll"; DestDir: "{app}\sherpa-onnx"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Repo}\apps\windows\tsf\resources\hspinput.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; —— 随包生成数据（只装运行时要的 .qj / .tsv，不装 dev 中间产物）——
 ; 随包词库从词库仓库取（tools\release\dicts.lock，data-fetch.sh 解到 data\generated），换随包词库要同步这几行与 build.ps1

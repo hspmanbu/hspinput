@@ -1,5 +1,6 @@
-//! `sherpa-onnx` v2.0.4 C-API 动态加载桥（`sherpa-onnx-c-api.dll`）：
-//! 运行时通过 `LoadLibraryW` + `GetProcAddress` 加载，无静态链接依赖；支持 Silero VAD + SenseVoiceSmall int8。
+//! `sherpa-onnx` v2.0.4 C-API 动态加载桥（`sherpa-onnx\sherpa-onnx-c-api.dll`）：
+//! 运行时通过 `LoadLibraryExW(LOAD_WITH_ALTERED_SEARCH_PATH)` + `GetProcAddress` 加载，
+//! 将其附带的 `onnxruntime.dll` 隔离在 `sherpa-onnx\` 子目录内，避免与知意模型使用的根目录 `onnxruntime.dll` 冲突。
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::mem::{transmute, zeroed};
@@ -8,10 +9,21 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use windows::Win32::Foundation::HMODULE;
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-use windows::core::{PCWSTR, s};
+use windows::Win32::System::LibraryLoader::GetProcAddress;
+use windows::core::s;
 
 use super::capture::SAMPLE_RATE;
+
+const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn LoadLibraryExW(
+        lp_lib_file_name: *const u16,
+        h_file: *mut c_void,
+        dw_flags: u32,
+    ) -> *mut c_void;
+}
 
 const VAD_WINDOW: usize = 512;
 
@@ -278,10 +290,12 @@ pub(super) fn runtime_available() -> bool {
 }
 
 fn sibling_dll_path() -> Option<std::path::PathBuf> {
-    std::env::current_exe()
-        .ok()?
-        .parent()
-        .map(|d| d.join("sherpa-onnx-c-api.dll"))
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let isolated = dir.join("sherpa-onnx").join("sherpa-onnx-c-api.dll");
+    if isolated.is_file() {
+        return Some(isolated);
+    }
+    Some(dir.join("sherpa-onnx-c-api.dll"))
 }
 
 fn load_api() -> Result<Api, String> {
@@ -293,8 +307,17 @@ fn load_api() -> Result<Api, String> {
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
-    let module = unsafe { LoadLibraryW(PCWSTR(wide.as_ptr())) }
-        .map_err(|e| format!("无法加载 sherpa-onnx-c-api.dll：{e}"))?;
+    let raw = unsafe {
+        LoadLibraryExW(
+            wide.as_ptr(),
+            std::ptr::null_mut(),
+            LOAD_WITH_ALTERED_SEARCH_PATH,
+        )
+    };
+    if raw.is_null() {
+        return Err("无法加载 sherpa-onnx-c-api.dll（请检查 sherpa-onnx 目录完整性）".to_owned());
+    }
+    let module = HMODULE(raw);
 
     macro_rules! sym {
         ($name:literal, $ty:ty) => {{

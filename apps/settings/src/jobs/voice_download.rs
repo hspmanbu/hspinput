@@ -79,14 +79,17 @@ pub fn model_dir() -> Option<PathBuf> {
     crate::system::paths::user_dirs().map(|d| d.models().join("sensevoice"))
 }
 
-/// 检查同目录下是否存在 `sherpa-onnx-c-api.dll` 运行库。
+/// 检查安装目录下是否存在 `sherpa-onnx\sherpa-onnx-c-api.dll`（或同级目录）运行库。
 pub fn runtime_present() -> bool {
     #[cfg(windows)]
     {
         std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().map(|d| d.join("sherpa-onnx-c-api.dll")))
-            .is_some_and(|p| p.is_file())
+            .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+            .is_some_and(|d| {
+                d.join("sherpa-onnx").join("sherpa-onnx-c-api.dll").is_file()
+                    || d.join("sherpa-onnx-c-api.dll").is_file()
+            })
     }
     #[cfg(not(windows))]
     {
