@@ -247,9 +247,9 @@ fn desired_composing_keys(
     let next_word = input
         .next_word
         .filter(|&combo| !taken(combo) && Some(combo) != single_chars);
-    let delete_syllable = input.delete_syllable.filter(|&combo| {
-        !taken(combo) && Some(combo) != single_chars && Some(combo) != next_word
-    });
+    let delete_syllable = input
+        .delete_syllable
+        .filter(|&combo| !taken(combo) && Some(combo) != single_chars && Some(combo) != next_word);
     let cancel_composition = input.cancel_composition.filter(|&combo| {
         !taken(combo)
             && Some(combo) != single_chars

@@ -109,7 +109,8 @@ pub(super) fn render(
     dpi: u32,
     dark: bool,
 ) -> Result<CatFrame> {
-    let scale = (dpi.max(96) as f32 / 96.0) * (f32::from(view_data.cat_size.clamp(50, 200)) / 100.0);
+    let scale =
+        (dpi.max(96) as f32 / 96.0) * (f32::from(view_data.cat_size.clamp(50, 200)) / 100.0);
     let w = (BASE_W * scale).ceil() as i32;
     let h = (BASE_H * scale).ceil() as i32;
     let mut canvas = Canvas::new(w, h)?;
@@ -120,11 +121,7 @@ pub(super) fn render(
     } else {
         [255, 252, 246]
     };
-    let outline = if dark {
-        [22, 32, 38]
-    } else {
-        [40, 56, 54]
-    };
+    let outline = if dark { [22, 32, 38] } else { [40, 56, 54] };
     let ear_inner = [244, 168, 178];
     let cheek = [248, 176, 186];
     let desk_top = if dark { [15, 72, 68] } else { [20, 148, 136] };
@@ -141,11 +138,50 @@ pub(super) fn render(
     let s = |v: f32| v * scale;
 
     // 1. 耳朵（先画后被头轮廓自然盖住底座）
-    draw_ear(pixels, w, h, s(42.0), s(34.0), s(26.0), s(10.0), s(56.0), s(28.0), fur, outline, ear_inner, s(1.8));
-    draw_ear(pixels, w, h, s(76.0), s(28.0), s(106.0), s(10.0), s(102.0), s(38.0), fur, outline, ear_inner, s(1.8));
+    draw_ear(
+        pixels,
+        w,
+        h,
+        s(42.0),
+        s(34.0),
+        s(26.0),
+        s(10.0),
+        s(56.0),
+        s(28.0),
+        fur,
+        outline,
+        ear_inner,
+        s(1.8),
+    );
+    draw_ear(
+        pixels,
+        w,
+        h,
+        s(76.0),
+        s(28.0),
+        s(106.0),
+        s(10.0),
+        s(102.0),
+        s(38.0),
+        fur,
+        outline,
+        ear_inner,
+        s(1.8),
+    );
 
     // 2. 猫头与上身（圆润胶囊）
-    fill_stroke_ellipse(pixels, w, h, s(72.0), s(44.0), s(34.0), s(25.0), fur, outline, s(1.8));
+    fill_stroke_ellipse(
+        pixels,
+        w,
+        h,
+        s(72.0),
+        s(44.0),
+        s(34.0),
+        s(25.0),
+        fur,
+        outline,
+        s(1.8),
+    );
 
     // 3. 腮红
     fill_ellipse_alpha(pixels, w, h, s(52.0), s(46.0), s(6.5), s(3.8), cheek, 0.72);
@@ -155,22 +191,120 @@ pub(super) fn render(
     let eye_y = s(40.0);
     fill_circle(pixels, w, h, s(60.0), eye_y, s(3.1), outline);
     fill_circle(pixels, w, h, s(84.0), eye_y, s(3.1), outline);
-    fill_circle(pixels, w, h, s(59.0), eye_y - s(1.0), s(1.0), [255, 255, 255]);
-    fill_circle(pixels, w, h, s(83.0), eye_y - s(1.0), s(1.0), [255, 255, 255]);
+    fill_circle(
+        pixels,
+        w,
+        h,
+        s(59.0),
+        eye_y - s(1.0),
+        s(1.0),
+        [255, 255, 255],
+    );
+    fill_circle(
+        pixels,
+        w,
+        h,
+        s(83.0),
+        eye_y - s(1.0),
+        s(1.0),
+        [255, 255, 255],
+    );
     // 微笑猫嘴（两条小圆弧用短线段逼近）
-    draw_segment(pixels, w, h, s(68.0), s(46.5), s(72.0), s(49.0), s(1.2), outline);
-    draw_segment(pixels, w, h, s(72.0), s(49.0), s(76.0), s(46.5), s(1.2), outline);
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(68.0),
+        s(46.5),
+        s(72.0),
+        s(49.0),
+        s(1.2),
+        outline,
+    );
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(72.0),
+        s(49.0),
+        s(76.0),
+        s(46.5),
+        s(1.2),
+        outline,
+    );
     // 胡须
-    draw_segment(pixels, w, h, s(34.0), s(43.0), s(44.0), s(44.5), s(1.0), outline);
-    draw_segment(pixels, w, h, s(35.0), s(48.5), s(44.0), s(47.5), s(1.0), outline);
-    draw_segment(pixels, w, h, s(100.0), s(44.5), s(110.0), s(43.0), s(1.0), outline);
-    draw_segment(pixels, w, h, s(100.0), s(47.5), s(109.0), s(48.5), s(1.0), outline);
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(34.0),
+        s(43.0),
+        s(44.0),
+        s(44.5),
+        s(1.0),
+        outline,
+    );
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(35.0),
+        s(48.5),
+        s(44.0),
+        s(47.5),
+        s(1.0),
+        outline,
+    );
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(100.0),
+        s(44.5),
+        s(110.0),
+        s(43.0),
+        s(1.0),
+        outline,
+    );
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(100.0),
+        s(47.5),
+        s(109.0),
+        s(48.5),
+        s(1.0),
+        outline,
+    );
 
     // 5. 桌面（底部圆角卡片承载迷你键盘与 5 个快捷按钮）
-    fill_stroke_rrect(pixels, w, h, s(6.0), s(58.0), s(136.0), s(35.0), s(9.0), desk_top, desk_edge, s(1.5));
+    fill_stroke_rrect(
+        pixels,
+        w,
+        h,
+        s(6.0),
+        s(58.0),
+        s(136.0),
+        s(35.0),
+        s(9.0),
+        desk_top,
+        desk_edge,
+        s(1.5),
+    );
 
     // 6. 迷你键盘条（偏左上桌面位置，留出下方徽章行）
-    fill_rrect(pixels, w, h, s(38.0), s(56.0), s(72.0), s(12.0), s(3.5), kb_bg);
+    fill_rrect(
+        pixels,
+        w,
+        h,
+        s(38.0),
+        s(56.0),
+        s(72.0),
+        s(12.0),
+        s(3.5),
+        kb_bg,
+    );
     for i in 0..6 {
         let kx = s(42.0 + i as f32 * 10.8);
         fill_rrect(pixels, w, h, kx, s(59.0), s(8.2), s(5.6), s(1.5), kb_key);
@@ -182,8 +316,30 @@ pub(super) fn render(
         Paw::Left => (s(62.0), s(52.0)),
         Paw::Right => (s(52.0), s(62.0)),
     };
-    fill_stroke_ellipse(pixels, w, h, s(48.0), ly, s(9.5), s(6.8), fur, outline, s(1.6));
-    fill_stroke_ellipse(pixels, w, h, s(96.0), ry, s(9.5), s(6.8), fur, outline, s(1.6));
+    fill_stroke_ellipse(
+        pixels,
+        w,
+        h,
+        s(48.0),
+        ly,
+        s(9.5),
+        s(6.8),
+        fur,
+        outline,
+        s(1.6),
+    );
+    fill_stroke_ellipse(
+        pixels,
+        w,
+        h,
+        s(96.0),
+        ry,
+        s(9.5),
+        s(6.8),
+        fur,
+        outline,
+        s(1.6),
+    );
 
     // 8. 5 个紧凑徽章底板 `[中] [。] [符] [语] [⚙]`
     let mode_text = match view_data.status {
@@ -230,7 +386,19 @@ pub(super) fn render(
         let by = s(6.0);
         let bw = s(30.0);
         let bh = s(24.0);
-        fill_stroke_rrect(pixels, w, h, bx, by, bw, bh, s(7.0), bubble_bg, desk_top, s(1.6));
+        fill_stroke_rrect(
+            pixels,
+            w,
+            h,
+            bx,
+            by,
+            bw,
+            bh,
+            s(7.0),
+            bubble_bg,
+            desk_top,
+            s(1.6),
+        );
         RECT {
             left: bx.floor() as i32,
             top: by.floor() as i32,
@@ -246,7 +414,11 @@ pub(super) fn render(
     unsafe { SetBkMode(hdc, TRANSPARENT) };
     let text_dark = COLORREF(rgb_colorref(22, 36, 36));
     let text_white = COLORREF(rgb_colorref(255, 255, 255));
-    let text_muted = COLORREF(rgb_colorref(if dark { 205 } else { 52 }, if dark { 220 } else { 70 }, if dark { 220 } else { 70 }));
+    let text_muted = COLORREF(rgb_colorref(
+        if dark { 205 } else { 52 },
+        if dark { 220 } else { 70 },
+        if dark { 220 } else { 70 },
+    ));
     for ((text, active, action), (rect, _)) in labels.iter().zip(&regions) {
         let font = if *action == StatusAction::OpenSettings {
             theme.symbol_font
@@ -256,7 +428,13 @@ pub(super) fn render(
         let sz = view::measure(hdc, font, text);
         let ox = rect.left + (rect.right - rect.left - sz.cx) / 2;
         let oy = rect.top + (rect.bottom - rect.top - sz.cy) / 2;
-        let color = if *active { text_white } else if dark { COLORREF(rgb_colorref(225, 240, 238)) } else { text_muted };
+        let color = if *active {
+            text_white
+        } else if dark {
+            COLORREF(rgb_colorref(225, 240, 238))
+        } else {
+            text_muted
+        };
         view::draw_text(hdc, font, color, ox, oy, text);
     }
     if let (Some(ch), Some(rect)) = (state.key, bubble_rect) {
@@ -382,7 +560,17 @@ fn rrect_sdf(px: f32, py: f32, x: f32, y: f32, rw: f32, rh: f32, r: f32) -> f32 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fill_rrect(pixels: &mut [u8], w: i32, h: i32, x: f32, y: f32, rw: f32, rh: f32, r: f32, rgb: [u8; 3]) {
+fn fill_rrect(
+    pixels: &mut [u8],
+    w: i32,
+    h: i32,
+    x: f32,
+    y: f32,
+    rw: f32,
+    rh: f32,
+    r: f32,
+    rgb: [u8; 3],
+) {
     let x0 = (x - 1.5).floor().max(0.0) as i32;
     let y0 = (y - 1.5).floor().max(0.0) as i32;
     let x1 = (x + rw + 1.5).ceil().min((w - 1) as f32) as i32;
@@ -430,7 +618,17 @@ fn fill_stroke_rrect(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_segment(pixels: &mut [u8], w: i32, h: i32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, rgb: [u8; 3]) {
+fn draw_segment(
+    pixels: &mut [u8],
+    w: i32,
+    h: i32,
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+    r: f32,
+    rgb: [u8; 3],
+) {
     let bx0 = (x0.min(x1) - r - 1.5).floor().max(0.0) as i32;
     let by0 = (y0.min(y1) - r - 1.5).floor().max(0.0) as i32;
     let bx1 = (x0.max(x1) + r + 1.5).ceil().min((w - 1) as f32) as i32;
@@ -439,7 +637,8 @@ fn draw_segment(pixels: &mut [u8], w: i32, h: i32, x0: f32, y0: f32, x1: f32, y1
     let len2 = (dx * dx + dy * dy).max(1e-6);
     for y in by0..=by1 {
         for x in bx0..=bx1 {
-            let t = (((x as f32 + 0.5 - x0) * dx + (y as f32 + 0.5 - y0) * dy) / len2).clamp(0.0, 1.0);
+            let t =
+                (((x as f32 + 0.5 - x0) * dx + (y as f32 + 0.5 - y0) * dy) / len2).clamp(0.0, 1.0);
             let d = (x as f32 + 0.5 - (x0 + t * dx)).hypot(y as f32 + 0.5 - (y0 + t * dy)) - r;
             blend_px(pixels, w, x, y, rgb, 0.5 - d);
         }
@@ -464,8 +663,12 @@ fn draw_ear(
 ) {
     let x0 = (ax.min(bx).min(cx) - stroke_w - 2.0).floor().max(0.0) as i32;
     let y0 = (ay.min(by).min(cy) - stroke_w - 2.0).floor().max(0.0) as i32;
-    let x1 = (ax.max(bx).max(cx) + stroke_w + 2.0).ceil().min((w - 1) as f32) as i32;
-    let y1 = (ay.max(by).max(cy) + stroke_w + 2.0).ceil().min((h - 1) as f32) as i32;
+    let x1 = (ax.max(bx).max(cx) + stroke_w + 2.0)
+        .ceil()
+        .min((w - 1) as f32) as i32;
+    let y1 = (ay.max(by).max(cy) + stroke_w + 2.0)
+        .ceil()
+        .min((h - 1) as f32) as i32;
     let gx = (ax + bx + cx) / 3.0;
     let gy = (ay + by + cy) / 3.0;
     let ix = |x: f32| gx + (x - gx) * 0.56;

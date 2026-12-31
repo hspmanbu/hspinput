@@ -258,7 +258,9 @@ impl MobileKeyboard {
             let toolbar_drag_idx = match &self.panel {
                 ActivePanel::Toolbar {
                     placed, scroll_y, ..
-                } => toolbar_placed_cell_at(&self.layout, placed.len(), *scroll_y, event.x, event.y),
+                } => {
+                    toolbar_placed_cell_at(&self.layout, placed.len(), *scroll_y, event.x, event.y)
+                }
                 _ => None,
             };
             self.pieces_long_press =

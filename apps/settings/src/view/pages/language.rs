@@ -207,7 +207,10 @@ pub fn language(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Render
                 percent_slider(
                     ui,
                     page,
-                    (tr("language.status_bar_cat_size"), ("status_bar", "cat_size")),
+                    (
+                        tr("language.status_bar_cat_size"),
+                        ("status_bar", "cat_size"),
+                    ),
                     config.status_bar.cat_scale(),
                     (50.0, 200.0),
                     !on,

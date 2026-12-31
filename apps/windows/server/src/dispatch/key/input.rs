@@ -363,9 +363,8 @@ impl Router {
                     }
                 } else if self.config.enter_translation
                     && event.modifiers.chord() == KeyModifiers::default()
-                    && let Some(candidate) = self.annotated_candidate_on_page(
-                        (self.highlight % self.config.page_size) + 1,
-                    )
+                    && let Some(candidate) = self
+                        .annotated_candidate_on_page((self.highlight % self.config.page_size) + 1)
                     && candidate
                         .translation
                         .as_ref()

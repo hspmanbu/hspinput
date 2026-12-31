@@ -123,7 +123,9 @@ impl Placement {
         let action = if !regions.is_empty() {
             regions
                 .iter()
-                .find(|(rect, _)| x >= rect.left && y >= rect.top && x < rect.right && y < rect.bottom)
+                .find(|(rect, _)| {
+                    x >= rect.left && y >= rect.top && x < rect.right && y < rect.bottom
+                })
                 .map(|(_, action)| *action)
         } else {
             drop(regions);

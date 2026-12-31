@@ -28,7 +28,11 @@ struct FileRequest {
 }
 
 /// 发送端：接收 `{ record_id, index }` 并流式发送文件块，末尾发空帧表示 EOF。
-pub(super) fn serve_file(stream: TcpStream, _address: SocketAddr, shared: &Shared) -> Result<(), SyncError> {
+pub(super) fn serve_file(
+    stream: TcpStream,
+    _address: SocketAddr,
+    shared: &Shared,
+) -> Result<(), SyncError> {
     let mut channel = accept(stream, &shared.identity, |key| {
         lock(&shared.book).contains(key)
     })?;

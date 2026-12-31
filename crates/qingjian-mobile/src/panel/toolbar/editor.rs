@@ -317,9 +317,7 @@ pub fn toolbar_drop_index_at(
     let cell_w = card.w / cols as f32;
     let in_content = (py - card.y + scroll_y).clamp(section_h, (all_top - 1.0).max(section_h));
     let row = ((in_content - section_h) / cell_h).floor().max(0.0) as usize;
-    let col = ((px - card.x) / cell_w)
-        .round()
-        .clamp(0.0, cols as f32) as usize;
+    let col = ((px - card.x) / cell_w).round().clamp(0.0, cols as f32) as usize;
     Some((row * cols + col).min(placed_len.saturating_sub(1)))
 }
 

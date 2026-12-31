@@ -111,16 +111,12 @@ fn build_paths(config_path: &Path) -> WebdavPaths {
     let config_dir = config_path.parent().map(Path::to_path_buf);
     WebdavPaths {
         config_shared: Some(config_path.to_path_buf()),
-        habits_archive: user_dirs
-            .as_ref()
-            .map(|d| d.learning().join("habits.qjz")),
+        habits_archive: user_dirs.as_ref().map(|d| d.learning().join("habits.qjz")),
         phrases_tsv: Some(qingjian_platform::phrases_path(config_path)),
         blocked_tsv: Some(qingjian_platform::blocked_words_path(config_path)),
         chinese_gloss_tsv: Some(qingjian_platform::chinese_gloss_path(config_path)),
         user_dicts_dir: user_dirs.as_ref().map(|d| d.dicts()),
-        downloaded_dicts_dir: user_dirs
-            .as_ref()
-            .map(|d| d.downloads().join("dicts")),
+        downloaded_dicts_dir: user_dirs.as_ref().map(|d| d.downloads().join("dicts")),
         secrets_json: config_dir.map(|d| d.join(".env")),
     }
 }

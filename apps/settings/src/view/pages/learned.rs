@@ -218,11 +218,12 @@ fn toolbar(
             "learned.purge_misread",
             &[("n", &group_digits(settings.misread_indices.len() as u64))],
         );
-        actions.push(
-            Button::new(&label)
-                .primary()
-                .build(ui, theme, "purge-misread", Message::PurgeUserWords)?,
-        );
+        actions.push(Button::new(&label).primary().build(
+            ui,
+            theme,
+            "purge-misread",
+            Message::PurgeUserWords,
+        )?);
     }
     let tools: Vec<NodeId> = std::iter::once(kind_picker).chain(search).collect();
     CommandBar::new(

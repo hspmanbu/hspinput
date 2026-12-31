@@ -102,11 +102,7 @@ pub fn is_non_lan_http(url: &str) -> bool {
         .split(':')
         .next()
         .unwrap_or("");
-    if host == "localhost"
-        || host == "127.0.0.1"
-        || host == "::1"
-        || host.ends_with(".local")
-    {
+    if host == "localhost" || host == "127.0.0.1" || host == "::1" || host.ends_with(".local") {
         return false;
     }
     if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
@@ -157,9 +153,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 fn normalize_base(url: &str, folder: &str) -> Result<String, WebdavError> {
     let base = url.trim().trim_end_matches('/');
-    if base.is_empty()
-        || (!base.starts_with("http://") && !base.starts_with("https://"))
-    {
+    if base.is_empty() || (!base.starts_with("http://") && !base.starts_with("https://")) {
         return Err(WebdavError::InvalidUrl);
     }
     let clean_folder = folder.trim().trim_matches('/');
@@ -363,7 +357,8 @@ async fn run_sync(
                 for entry in entries.flatten() {
                     let path = entry.path();
                     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-                    if path.is_file() && matches!(ext, "qj" | "qjz")
+                    if path.is_file()
+                        && matches!(ext, "qj" | "qjz")
                         && let Some(name) = path.file_name().and_then(|n| n.to_str())
                     {
                         dict_files.insert(format!("dicts/{name}.enc"), path);
@@ -385,11 +380,10 @@ async fn run_sync(
                     .as_ref()
                     .or(paths.user_dicts_dir.as_ref())
             {
-                let file_name = key
-                    .trim_start_matches("dicts/")
-                    .trim_end_matches(".enc");
+                let file_name = key.trim_start_matches("dicts/").trim_end_matches(".enc");
                 if crate::is_safe_name(file_name) {
-                    dict_files.insert(key, base_dir.join(file_name));
+                    let dest = base_dir.join(file_name);
+                    dict_files.insert(key, dest);
                 }
             }
         }
@@ -418,11 +412,14 @@ async fn sync_one_file(
     let url = format!("{root}/{remote_key}");
     let local_bytes = std::fs::read(local_path).ok();
     let local_mtime = file_mtime_secs(local_path);
-    let local_hash = local_bytes.as_deref().map(sha256_hex);
+    let local_state = local_bytes.map(|bytes| {
+        let hash = sha256_hex(&bytes);
+        (bytes, hash)
+    });
     let remote_meta = manifest.entries.get(remote_key).cloned();
 
-    match (local_bytes, local_hash, remote_meta) {
-        (Some(bytes), Some(hash), None) => {
+    match (local_state, remote_meta) {
+        (Some((bytes, hash)), None) => {
             let encrypted = crypto::encrypt(&bytes, &cfg.sync_password)?;
             put_file(client, cfg, &url, encrypted).await?;
             manifest.entries.insert(
@@ -436,10 +433,10 @@ async fn sync_one_file(
             report.uploaded += 1;
             report.logs.push(format!("↑ 上传 {remote_key}"));
         }
-        (Some(_), Some(hash), Some(meta)) if hash == meta.sha256 => {
+        (Some((_, hash)), Some(meta)) if hash == meta.sha256 => {
             report.skipped += 1;
         }
-        (Some(bytes), Some(hash), Some(meta)) if local_mtime >= meta.updated_at => {
+        (Some((bytes, hash)), Some(meta)) if local_mtime >= meta.updated_at => {
             let encrypted = crypto::encrypt(&bytes, &cfg.sync_password)?;
             put_file(client, cfg, &url, encrypted).await?;
             manifest.entries.insert(
@@ -453,12 +450,11 @@ async fn sync_one_file(
             report.uploaded += 1;
             report.logs.push(format!("↑ 更新 {remote_key}"));
         }
-        (_, _, Some(_)) => {
+        (_, Some(_)) => {
             if let Some(blob) = get_file(client, cfg, &url).await? {
                 let plain = crypto::decrypt(&blob, &cfg.sync_password)?;
                 if let Some(parent) = local_path.parent() {
-                    std::fs::create_dir_all(parent)
-                        .map_err(|e| WebdavError::Io(e.to_string()))?;
+                    std::fs::create_dir_all(parent).map_err(|e| WebdavError::Io(e.to_string()))?;
                 }
                 let tmp = local_path.with_extension("davtmp");
                 std::fs::write(&tmp, &plain).map_err(|e| WebdavError::Io(e.to_string()))?;
@@ -469,7 +465,7 @@ async fn sync_one_file(
                 report.skipped += 1;
             }
         }
-        (None, _, None) => {
+        (None, None) => {
             report.skipped += 1;
         }
     }

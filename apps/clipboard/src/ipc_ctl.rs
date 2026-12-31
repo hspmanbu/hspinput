@@ -60,10 +60,7 @@ pub struct CtlBridge {
 }
 
 impl CtlBridge {
-    pub fn new(
-        snapshot: Arc<Mutex<CtlSnapshot>>,
-        tx: std::sync::mpsc::Sender<CtlCommand>,
-    ) -> Self {
+    pub fn new(snapshot: Arc<Mutex<CtlSnapshot>>, tx: std::sync::mpsc::Sender<CtlCommand>) -> Self {
         Self { snapshot, tx }
     }
 
@@ -108,7 +105,7 @@ fn serve_loop(bridge: CtlBridge, waker: bamboo_slip::Waker) {
     use std::io::{BufRead, BufReader, Write};
     use std::os::windows::io::FromRawHandle;
 
-    use windows::Win32::Foundation::{CloseHandle, LocalFree, HLOCAL};
+    use windows::Win32::Foundation::{CloseHandle, HLOCAL, LocalFree};
     use windows::Win32::Security::Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW;
     use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
@@ -205,9 +202,9 @@ fn serve_loop(bridge: CtlBridge, waker: bamboo_slip::Waker) {
 
 #[cfg(windows)]
 fn current_user_sid() -> Option<String> {
-    use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
     use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
-    use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+    use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     use windows::core::PWSTR;
 
@@ -235,7 +232,8 @@ fn current_user_sid() -> Option<String> {
     }
     let user = unsafe { &*(buf.as_ptr() as *const TOKEN_USER) };
     let mut str_ptr = PWSTR::null();
-    if unsafe { ConvertSidToStringSidW(user.User.Sid, &mut str_ptr) }.is_err() || str_ptr.is_null() {
+    if unsafe { ConvertSidToStringSidW(user.User.Sid, &mut str_ptr) }.is_err() || str_ptr.is_null()
+    {
         return None;
     }
     let s = unsafe { str_ptr.to_string() }.ok();

@@ -62,7 +62,9 @@ pub fn decrypt(blob: &[u8], password: &str) -> Result<Vec<u8>, WebdavError> {
     }
     let header_len = MAGIC.len() + SALT_LEN + NONCE_LEN;
     if blob.len() < header_len + CHACHA20_POLY1305.tag_len() {
-        return Err(WebdavError::Crypto("encrypted payload truncated".to_owned()));
+        return Err(WebdavError::Crypto(
+            "encrypted payload truncated".to_owned(),
+        ));
     }
     if &blob[..MAGIC.len()] != MAGIC {
         return Err(WebdavError::Crypto("invalid envelope header".to_owned()));

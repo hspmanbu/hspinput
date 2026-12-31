@@ -41,10 +41,12 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         clip.sync_neon,
         !on || !clip.sync_enabled,
     )?;
-    let device_name_input = page.settings.fields.get(&FieldId::SyncDeviceName).map(|edit| {
-        TextField::new(edit)
-            .width(180.0)
-            .build(
+    let device_name_input = page
+        .settings
+        .fields
+        .get(&FieldId::SyncDeviceName)
+        .map(|edit| {
+            TextField::new(edit).width(180.0).build(
                 ui,
                 theme,
                 ("field", FieldId::SyncDeviceName),
@@ -52,7 +54,7 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
                 Some(Message::Commit(FieldId::SyncDeviceName)),
                 Some(Message::Cancel(FieldId::SyncDeviceName)),
             )
-    });
+        });
     let mut lan_rows = vec![lan_row, neon_row];
     if let Some(Ok(input)) = device_name_input {
         lan_rows.push(
@@ -181,9 +183,12 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
                 Some(Message::SyncJoinPairing),
                 None,
             )?;
-        let join = Button::new(tr("sync.pair_connect"))
-            .primary()
-            .build(ui, theme, "sync-join-pair", Message::SyncJoinPairing)?;
+        let join = Button::new(tr("sync.pair_connect")).primary().build(
+            ui,
+            theme,
+            "sync-join-pair",
+            Message::SyncJoinPairing,
+        )?;
         let controls = toolbar(ui, theme, &[addr_input, code_input, join])?;
         pair_rows.push(
             SettingRow::new(tr("sync.manual_pair"))
@@ -232,14 +237,17 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         );
     }
     if let Some(edit) = page.settings.fields.get(&FieldId::WebdavFolder) {
-        let input = TextField::new(edit).placeholder("hspinput").width(140.0).build(
-            ui,
-            theme,
-            ("field", FieldId::WebdavFolder),
-            |e| Message::Edit(FieldId::WebdavFolder, e),
-            Some(Message::Commit(FieldId::WebdavFolder)),
-            Some(Message::Cancel(FieldId::WebdavFolder)),
-        )?;
+        let input = TextField::new(edit)
+            .placeholder("hspinput")
+            .width(140.0)
+            .build(
+                ui,
+                theme,
+                ("field", FieldId::WebdavFolder),
+                |e| Message::Edit(FieldId::WebdavFolder, e),
+                Some(Message::Commit(FieldId::WebdavFolder)),
+                Some(Message::Cancel(FieldId::WebdavFolder)),
+            )?;
         dav_rows.push(
             SettingRow::new("远端目录")
                 .control(input)
@@ -255,17 +263,17 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
             Some(Message::Commit(FieldId::WebdavUser)),
             Some(Message::Cancel(FieldId::WebdavUser)),
         )?;
-        dav_rows.push(
-            SettingRow::new("用户名")
-                .control(input)
-                .build(ui, theme)?,
-        );
+        dav_rows.push(SettingRow::new("用户名").control(input).build(ui, theme)?);
     }
     if let Some(edit) = page.settings.fields.get(&FieldId::WebdavPassword) {
         let has = webdav_sync::has_secret(page.settings.config_path(), webdav_sync::ENV_PASSWORD);
         let input = TextField::new(edit)
             .password()
-            .placeholder(if has { "已设置（输入新值覆盖）" } else { "未设置" })
+            .placeholder(if has {
+                "已设置（输入新值覆盖）"
+            } else {
+                "未设置"
+            })
             .width(180.0)
             .build(
                 ui,
@@ -283,13 +291,15 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         );
     }
     if let Some(edit) = page.settings.fields.get(&FieldId::WebdavSyncPassword) {
-        let has = webdav_sync::has_secret(
-            page.settings.config_path(),
-            webdav_sync::ENV_SYNC_PASSWORD,
-        );
+        let has =
+            webdav_sync::has_secret(page.settings.config_path(), webdav_sync::ENV_SYNC_PASSWORD);
         let input = TextField::new(edit)
             .password()
-            .placeholder(if has { "已设置（输入新值覆盖）" } else { "必填，用于加密同步包" })
+            .placeholder(if has {
+                "已设置（输入新值覆盖）"
+            } else {
+                "必填，用于加密同步包"
+            })
             .width(180.0)
             .build(
                 ui,
