@@ -395,6 +395,7 @@ const PAGES: &[(PageId, &str, &str)] = &[
     (PageId::Stats, "learning/statistics", ""),
     (PageId::Vocabulary, "learning/vocabulary", ""),
     (PageId::Advanced, "advanced/index", ""),
+    (PageId::Sync, "advanced/index", ""),
     (PageId::Experimental, "input/sentence", ""),
     (PageId::About, "help/index", ""),
 ];

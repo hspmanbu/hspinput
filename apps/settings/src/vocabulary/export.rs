@@ -185,7 +185,7 @@ mod tests {
         let entry = entry("小于", "a<b");
         let text = render(Format::Html, "英语", &[("less", &entry)]);
         assert!(text.contains("<html lang=\"zh-Hans\">"));
-        assert!(text.contains("<h1>青简生词本</h1>"));
+        assert!(text.contains("<h1>H输入生词本</h1>"));
         assert!(text.contains("<th>译词</th><th>中文</th>"));
         assert!(text.contains("a&lt;b"));
     }
