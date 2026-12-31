@@ -150,6 +150,7 @@ tasks.named("preBuild") {
 }
 
 dependencies {
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation("androidx.autofill:autofill:1.3.0")
     testImplementation("junit:junit:4.13.2")
 }

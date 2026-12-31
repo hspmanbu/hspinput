@@ -113,6 +113,14 @@ jobs:
           tools/release/data-fetch.sh --platform android
           ls -la data/generated
 
+      - name: Download sherpa-onnx Android runtime AAR
+        run: |
+          mkdir -p apps/android/app/libs
+          curl -fL --retry 3 --retry-delay 3 \
+            -o apps/android/app/libs/sherpa-onnx-2.0.4.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
+          ls -lh apps/android/app/libs/sherpa-onnx-2.0.4.aar
+
       - name: Build Android APK (signed if keystore secret is configured, otherwise debug)
         env:
           KEYSTORE_BASE64: ${{ secrets.HSPINPUT_ANDROID_KEYSTORE }}

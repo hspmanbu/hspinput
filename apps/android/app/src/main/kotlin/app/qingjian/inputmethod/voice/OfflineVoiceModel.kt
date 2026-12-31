@@ -1,20 +1,30 @@
 package app.qingjian.inputmethod.voice
 
 import android.content.Context
+import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 /**
  * 离线语音模型管理器（`SenseVoiceSmall int8` + `Silero VAD`）。
- * 支持用户自定义仓库地址（含 HTTP 镜像站），按需下载至 `filesDir/user/downloads/models/sensevoice/`。
+ *
+ * - 支持用户自定义自建仓库地址（含 HTTP 镜像站），按需下载至 `filesDir/user/downloads/models/sensevoice/`。
+ * - 优先拉取 `<repo>/manifest.json` 获取服务端文件列表、大小与 SHA-256 校验值；若服务端未提供 manifest，
+ *   则回退至扁平 3 文件直连下载（`model.int8.onnx`、`tokens.txt`、`silero_vad.onnx`）。
  */
 object OfflineVoiceModel {
     const val MODEL_FILE = "model.int8.onnx"
     const val TOKENS_FILE = "tokens.txt"
     const val VAD_FILE = "silero_vad.onnx"
+
+    private val REQUIRED_FILES = listOf(MODEL_FILE, TOKENS_FILE, VAD_FILE)
+
+    data class ManifestFile(val name: String, val size: Long, val sha256: String)
 
     @Volatile
     var downloading = false
@@ -25,15 +35,13 @@ object OfflineVoiceModel {
 
     fun isInstalled(context: Context): Boolean {
         val dir = modelDir(context)
-        return File(dir, MODEL_FILE).isFile &&
-            File(dir, TOKENS_FILE).isFile &&
-            File(dir, VAD_FILE).isFile
+        return REQUIRED_FILES.all { File(dir, it).isFile }
     }
 
     fun installedSizeText(context: Context): String {
         val dir = modelDir(context)
         if (!dir.exists()) return "0 MB"
-        val total = listOf(MODEL_FILE, TOKENS_FILE, VAD_FILE)
+        val total = REQUIRED_FILES
             .map { File(dir, it) }
             .filter { it.isFile }
             .sumOf { it.length() }
@@ -44,8 +52,41 @@ object OfflineVoiceModel {
         modelDir(context).deleteRecursively()
     }
 
+    /** 尝试读取自建服务端 `<repo>/manifest.json`，不存在时返回空表。 */
+    private fun fetchManifest(base: String): Map<String, ManifestFile> {
+        val conn = runCatching {
+            (URL("$base/manifest.json").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 10_000
+                instanceFollowRedirects = true
+            }
+        }.getOrNull() ?: return emptyMap()
+        return try {
+            if (conn.responseCode !in 200..299) return emptyMap()
+            val raw = conn.inputStream.bufferedReader().use { it.readText() }
+            val filesObj = JSONObject(raw).optJSONObject("files") ?: return emptyMap()
+            buildMap {
+                for (name in REQUIRED_FILES) {
+                    val entry = filesObj.optJSONObject(name) ?: continue
+                    put(
+                        name,
+                        ManifestFile(
+                            name = name,
+                            size = entry.optLong("size", 0L),
+                            sha256 = entry.optString("sha256", "").lowercase(),
+                        ),
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /**
-     * 从用户配置的仓库根地址下载模型文件（按 `<repo>/model.int8.onnx`、`tokens.txt`、`silero_vad.onnx` 布局）。
+     * 从用户配置的仓库根地址下载模型文件（优先读 `manifest.json` 校验 SHA-256）。
      */
     fun download(
         context: Context,
@@ -63,14 +104,26 @@ object OfflineVoiceModel {
         val dir = modelDir(context).apply { mkdirs() }
         thread(name = "hspinput-voice-dl", isDaemon = true) {
             try {
-                for (name in listOf(MODEL_FILE, TOKENS_FILE, VAD_FILE)) {
+                onProgress("正在获取模型清单…")
+                val manifest = fetchManifest(base)
+                for (name in REQUIRED_FILES) {
+                    val meta = manifest[name]
+                    val dest = File(dir, name)
+                    if (meta != null && meta.sha256.isNotEmpty() && dest.isFile &&
+                        (meta.size <= 0L || dest.length() == meta.size) &&
+                        sha256Of(dest) == meta.sha256
+                    ) {
+                        onProgress("$name 已是最新（校验通过）")
+                        continue
+                    }
                     onProgress("正在下载 $name …")
-                    downloadFile("$base/$name", File(dir, "$name.tmp"), File(dir, name)) { pct ->
+                    val tmp = File(dir, "$name.tmp")
+                    downloadFile("$base/$name", tmp, dest, meta?.sha256.orEmpty()) { pct ->
                         onProgress("正在下载 $name（$pct%）")
                     }
                 }
                 downloading = false
-                onDone(true, "离线语音模型已下载完成")
+                onDone(true, "离线语音模型已下载并校验完成")
             } catch (e: Exception) {
                 downloading = false
                 onDone(false, "下载失败：${e.message}")
@@ -78,7 +131,13 @@ object OfflineVoiceModel {
         }
     }
 
-    private fun downloadFile(url: String, tmp: File, dest: File, onPercent: (Int) -> Unit) {
+    private fun downloadFile(
+        url: String,
+        tmp: File,
+        dest: File,
+        expectedSha256: String,
+        onPercent: (Int) -> Unit,
+    ) {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -90,6 +149,7 @@ object OfflineVoiceModel {
             val total = conn.contentLengthLong
             var done = 0L
             var lastPct = -1
+            val digest = MessageDigest.getInstance("SHA-256")
             conn.inputStream.use { input ->
                 FileOutputStream(tmp).use { output ->
                     val buf = ByteArray(64 * 1024)
@@ -97,6 +157,7 @@ object OfflineVoiceModel {
                         val n = input.read(buf)
                         if (n <= 0) break
                         output.write(buf, 0, n)
+                        digest.update(buf, 0, n)
                         done += n
                         if (total > 0) {
                             val pct = ((done * 100L) / total).toInt().coerceIn(0, 100)
@@ -106,6 +167,12 @@ object OfflineVoiceModel {
                             }
                         }
                     }
+                }
+            }
+            if (expectedSha256.isNotEmpty()) {
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actual.equals(expectedSha256, ignoreCase = true)) {
+                    error("SHA-256 校验失败（文件可能损坏）")
                 }
             }
             if (!tmp.renameTo(dest)) {
@@ -118,5 +185,18 @@ object OfflineVoiceModel {
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(128 * 1024)
+        FileInputStream(file).use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
