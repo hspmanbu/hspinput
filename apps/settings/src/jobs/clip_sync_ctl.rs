@@ -40,6 +40,7 @@ pub enum ClipCtlCommand {
     Refresh,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClipCtlResponse {
     pub ok: bool,

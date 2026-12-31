@@ -492,6 +492,7 @@ fn fill_circle(pixels: &mut [u8], w: i32, h: i32, cx: f32, cy: f32, r: f32, rgb:
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fill_ellipse_alpha(
     pixels: &mut [u8],
     w: i32,
@@ -695,6 +696,7 @@ fn draw_ear(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn tri_sdf(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32) -> f32 {
     let e0 = (bx - ax, by - ay);
     let e1 = (cx - bx, cy - by);
