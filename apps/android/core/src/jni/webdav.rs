@@ -55,7 +55,7 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_webdavSyncNow<'
         let habits_archive = base.join("habits.qjz");
         if req.sync_habits
             && user_tsv.is_file()
-            && let Ok(learner) = FrequencyLearner::from_path(&user_tsv)
+            && let Ok(mut learner) = FrequencyLearner::from_path(&user_tsv)
         {
             let _ = learner.export_qjz(&habits_archive);
         }

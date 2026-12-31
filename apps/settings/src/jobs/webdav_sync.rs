@@ -83,7 +83,7 @@ impl WebdavJob {
                 {
                     let user_tsv = ldir.join("user.tsv");
                     if user_tsv.is_file()
-                        && let Ok(learner) =
+                        && let Ok(mut learner) =
                             qingjian_learning::FrequencyLearner::from_path(&user_tsv)
                     {
                         let _ = learner.export_qjz(archive);

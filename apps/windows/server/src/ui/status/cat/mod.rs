@@ -420,33 +420,37 @@ pub(super) fn render(
     } else {
         COLORREF(0x0024_3634)
     };
-    for (idx, (text, active, recording, _)) in labels.iter().enumerate() {
+    for (idx, (text, active, recording, action)) in labels.iter().enumerate() {
         let rect = regions[idx].0;
-        let font = theme.fonts.label;
-        let (tw, th) = view::measure(dc, font, text);
-        let tx = rect.left + (rect.right - rect.left - tw) / 2;
-        let ty = rect.top + (rect.bottom - rect.top - th) / 2;
+        let font = if *action == StatusAction::OpenSettings {
+            theme.symbol_font
+        } else {
+            theme.text_font
+        };
+        let sz = view::measure(dc, font, text);
+        let tx = rect.left + (rect.right - rect.left - sz.cx) / 2;
+        let ty = rect.top + (rect.bottom - rect.top - sz.cy) / 2;
         let color = if *active || *recording {
             active_ink
         } else {
             normal_ink
         };
-        view::draw_text(dc, font, tx, ty, color, text);
+        view::draw_text(dc, font, color, tx, ty, text);
     }
     if let (Some(ch), Some(rect)) = (state.key, bubble_rect) {
         let text = ch.to_string();
-        let font = theme.fonts.label;
-        let (tw, th) = view::measure(dc, font, &text);
-        let tx = rect.left + (rect.right - rect.left - tw) / 2;
-        let ty = rect.top + (rect.bottom - rect.top - th) / 2;
-        view::draw_text(dc, font, tx, ty, COLORREF(0x0098_A80F), &text);
+        let font = theme.text_font;
+        let sz = view::measure(dc, font, &text);
+        let tx = rect.left + (rect.right - rect.left - sz.cx) / 2;
+        let ty = rect.top + (rect.bottom - rect.top - sz.cy) / 2;
+        view::draw_text(dc, font, COLORREF(0x0098_A80F), tx, ty, &text);
     } else if let Some(rect) = sleep_rect {
         let text = "zZ";
-        let font = theme.fonts.label;
-        let (tw, th) = view::measure(dc, font, text);
-        let tx = rect.left + (rect.right - rect.left - tw) / 2;
-        let ty = rect.top + (rect.bottom - rect.top - th) / 2;
-        view::draw_text(dc, font, tx, ty, normal_ink, text);
+        let font = theme.text_font;
+        let sz = view::measure(dc, font, text);
+        let tx = rect.left + (rect.right - rect.left - sz.cx) / 2;
+        let ty = rect.top + (rect.bottom - rect.top - sz.cy) / 2;
+        view::draw_text(dc, font, normal_ink, tx, ty, text);
     }
 
     let pixels = canvas.pixels();
