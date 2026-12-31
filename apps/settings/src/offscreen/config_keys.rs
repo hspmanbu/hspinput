@@ -221,6 +221,16 @@ fn composition_editing_can_rebind_an_occupied_preset_and_reset() {
         h.frame();
     };
     let record = |h: &mut Harness, shortcut: Shortcut, letter: &str| {
+        let (_, key) = shortcut.config_key();
+        let branch = Key::ROOT.child(("branch", key));
+        if h.interaction
+            .rect(Key::ROOT.child(("recorder", shortcut)))
+            .is_none()
+            && !h.settings.expanded.contains(&branch)
+        {
+            h.settings.expanded.push(branch);
+            h.frame();
+        }
         if h.settings.recording != Some(shortcut) {
             click(h, Key::ROOT.child(("recorder", shortcut)));
         }

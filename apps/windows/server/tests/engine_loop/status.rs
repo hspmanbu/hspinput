@@ -136,7 +136,10 @@ fn status_bar_shows_only_the_mode_with_a_shuangpin_scheme() {
 
 #[test]
 fn status_bar_stays_hidden_when_disabled() {
-    let mut router = router();
+    let mut router = router_with(RouterConfig {
+        status_enabled: false,
+        ..RouterConfig::default()
+    });
     let recorder = RecordingStatus::default();
     router.set_status_sink(Box::new(recorder.clone()));
 
@@ -153,7 +156,10 @@ fn status_bar_stays_hidden_when_disabled() {
 fn indicator_menu_toggles_status_bar() {
     use qingjian_platform::protocol::IndicatorCommand;
 
-    let mut router = router();
+    let mut router = router_with(RouterConfig {
+        status_enabled: false,
+        ..RouterConfig::default()
+    });
     let recorder = RecordingStatus::default();
     router.set_status_sink(Box::new(recorder.clone()));
     router.handle(ClientMessage::ModeChanged {
