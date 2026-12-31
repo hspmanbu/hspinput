@@ -88,8 +88,7 @@ pub fn download_sensevoice_models(
             if let Some(meta) = expected
                 && !meta.sha256.is_empty()
                 && dest.is_file()
-                && (meta.size == 0
-                    || std::fs::metadata(&dest).is_ok_and(|m| m.len() == meta.size))
+                && (meta.size == 0 || std::fs::metadata(&dest).is_ok_and(|m| m.len() == meta.size))
                 && sha256_file(&dest).is_ok_and(|h| h.eq_ignore_ascii_case(&meta.sha256))
             {
                 on_progress(&format!("{name} 已是最新（SHA-256 校验通过）"));
@@ -110,7 +109,12 @@ pub fn download_sensevoice_models(
 
 async fn fetch_manifest(client: &reqwest::Client, base: &str) -> HashMap<String, ManifestEntry> {
     let url = format!("{base}/manifest.json");
-    let Ok(resp) = client.get(&url).timeout(Duration::from_secs(10)).send().await else {
+    let Ok(resp) = client
+        .get(&url)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+    else {
         return HashMap::new();
     };
     if !resp.status().is_success() {
@@ -138,7 +142,10 @@ async fn download_one(
         .await
         .map_err(|e| format!("请求失败（{url}）：{e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("下载失败：HTTP {}（{url}）", resp.status().as_u16()));
+        return Err(format!(
+            "下载失败：HTTP {}（{url}）",
+            resp.status().as_u16()
+        ));
     }
     let total = resp.content_length().unwrap_or(0);
     let mut file = File::create(tmp).map_err(|e| format!("创建临时文件失败：{e}"))?;
@@ -155,8 +162,8 @@ async fn download_one(
             .map_err(|e| format!("写入模型文件失败：{e}"))?;
         hasher.update(&chunk);
         done += chunk.len() as u64;
-        if total > 0 {
-            let pct = ((done.saturating_mul(100)) / total).min(100) as u8;
+        if let Some(raw) = done.saturating_mul(100).checked_div(total) {
+            let pct = raw.min(100) as u8;
             if last_pct != Some(pct) {
                 last_pct = Some(pct);
                 on_pct(pct);

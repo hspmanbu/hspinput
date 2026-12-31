@@ -40,12 +40,11 @@ pub use config::{
     PAGE_KEY_OPTIONS, PageKeys, PreeditMode, QuickSelectKeys, Scheme, ShiftLetter, ShortcutConfig,
     StatusBarConfig, StatusBarStyle, SwitchKey, SwitchKeys, ThirdInputMethod, UI_LANGUAGE_DEFAULT,
     UI_LANGUAGE_SYSTEM, UpdateChannel, UpdateConfig, VoiceConfig, WEBDAV_INTERVAL_MINUTES,
-    WebdavConfig,
-    ZhiyiTier, blocked_words_path, chinese_gloss_path, clear_chinese_glossary, export_phrases,
-    export_phrases_tsv, export_settings, format_blocked_words, import_chinese_glossary,
-    import_phrases, import_settings, load_blocked_words, load_chinese_glossary, load_phrases,
-    model_dir_stamp, parse_blocked_words, phrases_path, save_chinese_glossary, scheme_name,
-    slot_label,
+    WebdavConfig, ZhiyiTier, blocked_words_path, chinese_gloss_path, clear_chinese_glossary,
+    export_phrases, export_phrases_tsv, export_settings, format_blocked_words,
+    import_chinese_glossary, import_phrases, import_settings, load_blocked_words,
+    load_chinese_glossary, load_phrases, model_dir_stamp, parse_blocked_words, phrases_path,
+    save_chinese_glossary, scheme_name, slot_label,
 };
 pub use error::ConfigError;
 pub use scheme::{PreparedScheme, SchemeMeta, SchemeSlot};

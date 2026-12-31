@@ -88,7 +88,7 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_webdavSyncNow<'
             && let Ok(mut learner) = FrequencyLearner::from_path(&user_tsv)
         {
             let _ = learner.import_qjz(&habits_archive);
-            learner.flush();
+            qingjian_core::Learner::flush(&mut learner);
         }
         Ok::<_, String>(report)
     });

@@ -321,7 +321,6 @@ fn draw_tail(
     }
 }
 
-
 /// 迷你 65% 机械键盘：3 排键帽，命中的键帽下沉并以青绿色背光点亮。
 fn draw_mini_keyboard(
     pixels: &mut [u8],
@@ -363,14 +362,18 @@ fn draw_mini_keyboard(
         let kx = kb_x + 4.5 + f32::from(col) * 10.4;
         let ky = kb_y + 3.0;
         let hit = active_key == Some((0, col));
-        draw_keycap(pixels, w, h, scale, kx, ky, 8.6, 5.4, hit, cap_base, cap_shadow, glow);
+        draw_keycap(
+            pixels, w, h, scale, kx, ky, 8.6, 5.4, hit, cap_base, cap_shadow, glow,
+        );
     }
     // 第 1 排：9 键（A-L）
     for col in 0..9_u8 {
         let kx = kb_x + 9.2 + f32::from(col) * 10.4;
         let ky = kb_y + 10.2;
         let hit = active_key == Some((1, col));
-        draw_keycap(pixels, w, h, scale, kx, ky, 8.6, 5.4, hit, cap_base, cap_shadow, glow);
+        draw_keycap(
+            pixels, w, h, scale, kx, ky, 8.6, 5.4, hit, cap_base, cap_shadow, glow,
+        );
     }
     // 第 2 排：左 2 键 + 中间大空格 + 右 2 键
     let row2: [(u8, f32, f32); 5] = [
@@ -383,7 +386,9 @@ fn draw_mini_keyboard(
     for (col, kx, kw) in row2 {
         let ky = kb_y + 17.4;
         let hit = active_key == Some((2, col));
-        draw_keycap(pixels, w, h, scale, kx, ky, kw, 5.4, hit, cap_base, cap_shadow, glow);
+        draw_keycap(
+            pixels, w, h, scale, kx, ky, kw, 5.4, hit, cap_base, cap_shadow, glow,
+        );
     }
 }
 
@@ -441,13 +446,44 @@ fn draw_paw(
 ) {
     let s = |v: f32| v * scale;
     // 手臂描边与毛色
-    draw_segment(pixels, w, h, s(sx), s(sy), s(px), s(py), s(11.5), pal.outline);
+    draw_segment(
+        pixels,
+        w,
+        h,
+        s(sx),
+        s(sy),
+        s(px),
+        s(py),
+        s(11.5),
+        pal.outline,
+    );
     draw_segment(pixels, w, h, s(sx), s(sy), s(px), s(py), s(8.6), pal.paw);
     // 爪端肉垫轮廓（按下时微微压扁）
     let (rx, ry) = if pressed { (9.6, 6.2) } else { (8.6, 6.8) };
-    fill_stroke_ellipse(pixels, w, h, s(px), s(py), s(rx), s(ry), pal.paw, pal.outline, s(1.5));
+    fill_stroke_ellipse(
+        pixels,
+        w,
+        h,
+        s(px),
+        s(py),
+        s(rx),
+        s(ry),
+        pal.paw,
+        pal.outline,
+        s(1.5),
+    );
     if show_beans || !pressed {
-        fill_ellipse_alpha(pixels, w, h, s(px), s(py + 1.2), s(3.1), s(2.2), pal.paw_pad, 0.85);
+        fill_ellipse_alpha(
+            pixels,
+            w,
+            h,
+            s(px),
+            s(py + 1.2),
+            s(3.1),
+            s(2.2),
+            pal.paw_pad,
+            0.85,
+        );
         for (dx, dy) in [(-3.4, -1.5), (0.0, -2.5), (3.4, -1.5)] {
             fill_circle(pixels, w, h, s(px + dx), s(py + dy), s(1.25), pal.paw_pad);
         }
@@ -492,4 +528,3 @@ pub(super) fn key_target(ch: char) -> (bool, (u8, u8), (f32, f32)) {
         (false, (0, 7), (115.6, 71.5))
     }
 }
-

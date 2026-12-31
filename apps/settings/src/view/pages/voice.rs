@@ -23,7 +23,11 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
     let runtime_ok = voice_download::runtime_present();
 
     let mut out = Vec::new();
-    out.push(section_title(ui, theme, "离线语音识别（SenseVoiceSmall int8 + Silero VAD）")?);
+    out.push(section_title(
+        ui,
+        theme,
+        "离线语音识别（SenseVoiceSmall int8 + Silero VAD）",
+    )?);
 
     let mut rows = vec![toggle_info(
         ui,

@@ -20,10 +20,7 @@ pub struct VoiceDownloadJob {
 
 impl VoiceDownloadJob {
     pub fn snapshot(&self) -> VoiceDownloadState {
-        self.state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     pub fn take_dirty(&self) -> bool {
@@ -49,10 +46,8 @@ impl VoiceDownloadJob {
         std::thread::Builder::new()
             .name("hspinput-voice-dl".to_owned())
             .spawn(move || {
-                let res = qingjian_download::voice::download_sensevoice_models(
-                    &repo_url,
-                    &dest,
-                    |msg| {
+                let res =
+                    qingjian_download::voice::download_sensevoice_models(&repo_url, &dest, |msg| {
                         if let Ok(mut s) = state.lock() {
                             s.progress = msg.to_owned();
                             s.dirty = true;
@@ -60,8 +55,7 @@ impl VoiceDownloadJob {
                         if let Some(w) = &waker {
                             w.wake();
                         }
-                    },
-                );
+                    });
                 if let Ok(mut s) = state.lock() {
                     s.running = false;
                     s.progress.clear();

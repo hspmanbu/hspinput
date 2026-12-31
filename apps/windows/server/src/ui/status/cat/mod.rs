@@ -248,7 +248,10 @@ pub(super) fn render(
     let left_rest = (56.0, 69.0);
     let right_rest = (120.0, 69.0);
     let (left_paw, right_paw) = match state.paw {
-        Paw::Idle => ((left_rest.0, left_rest.1, false), (right_rest.0, right_rest.1, false)),
+        Paw::Idle => (
+            (left_rest.0, left_rest.1, false),
+            (right_rest.0, right_rest.1, false),
+        ),
         Paw::Left => {
             let (tx, ty) = state.target_pos.unwrap_or((64.0, 76.0));
             ((tx, ty, true), (right_rest.0, right_rest.1 - 3.5, false))
@@ -303,8 +306,18 @@ pub(super) fn render(
             StatusAction::TogglePunctuation,
         ),
         ("符".to_owned(), false, false, StatusAction::OpenSymbolPanel),
-        ("语".to_owned(), false, voice_active, StatusAction::ToggleVoice),
-        ("\u{2699}".to_owned(), false, false, StatusAction::OpenSettings),
+        (
+            "语".to_owned(),
+            false,
+            voice_active,
+            StatusAction::ToggleVoice,
+        ),
+        (
+            "\u{2699}".to_owned(),
+            false,
+            false,
+            StatusAction::OpenSettings,
+        ),
     ];
 
     let mut regions = Vec::with_capacity(5);

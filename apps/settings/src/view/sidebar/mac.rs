@@ -38,7 +38,12 @@ const SECTIONS: [&[PageId]; 4] = [
         PageId::Stats,
         PageId::Vocabulary,
     ],
-    &[PageId::Advanced, PageId::Voice, PageId::Sync, PageId::Experimental],
+    &[
+        PageId::Advanced,
+        PageId::Voice,
+        PageId::Sync,
+        PageId::Experimental,
+    ],
     &[PageId::About],
 ];
 

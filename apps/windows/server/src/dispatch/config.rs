@@ -1,9 +1,9 @@
 use qingjian_core::TraditionalVariant;
 use qingjian_platform::protocol::{CandidateSkin, KeyModifiers};
 use qingjian_platform::{
-    Appearance, AppsConfig, CandidateRenderer, CommitKeys, Config, FontSlot, HighlightKeys,
-    KeyCombo, KeyHintMode, LayoutMode, LogLevel, NumpadDigit, PageKeys, PreeditMode,
-    CatBreed, QuickSelectKeys, Scheme, StatusBarStyle, SwitchKeys, ThirdInputMethod,
+    Appearance, AppsConfig, CandidateRenderer, CatBreed, CommitKeys, Config, FontSlot,
+    HighlightKeys, KeyCombo, KeyHintMode, LayoutMode, LogLevel, NumpadDigit, PageKeys, PreeditMode,
+    QuickSelectKeys, Scheme, StatusBarStyle, SwitchKeys, ThirdInputMethod,
 };
 use qingjian_render::{TextWeights, UserFonts};
 

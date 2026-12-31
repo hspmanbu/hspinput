@@ -395,7 +395,8 @@ fn spawn_webdav_autosync() {
                 let cfg = load_config();
                 let interval = u64::from(cfg.webdav.interval_minutes);
                 let due = first
-                    || (interval > 0 && last_run.elapsed().as_secs() >= interval.saturating_mul(60));
+                    || (interval > 0
+                        && last_run.elapsed().as_secs() >= interval.saturating_mul(60));
                 if cfg.webdav.enabled && due {
                     first = false;
                     last_run = std::time::Instant::now();
@@ -474,7 +475,7 @@ fn run_webdav_sync_once(config_path: &Path, cfg: &qingjian_platform::WebdavConfi
                     qingjian_learning::FrequencyLearner::from_path(&ldir.join("user.tsv"))
             {
                 let _ = learner.import_qjz(archive);
-                learner.flush();
+                qingjian_core::Learner::flush(&mut learner);
             }
             tracing::info!(
                 uploaded = report.uploaded,

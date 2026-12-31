@@ -99,7 +99,7 @@ impl WebdavJob {
                         qingjian_learning::FrequencyLearner::from_path(&ldir.join("user.tsv"))
                 {
                     let _ = learner.import_qjz(archive);
-                    learner.flush();
+                    qingjian_core::Learner::flush(&mut learner);
                 }
                 let mut st = shared.lock().unwrap_or_else(|e| e.into_inner());
                 st.running = false;

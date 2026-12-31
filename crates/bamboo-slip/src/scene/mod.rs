@@ -45,9 +45,9 @@ pub use fill::{Fill, NineSlice, SliceRepeat};
 pub use icon::Icon;
 pub use keyed::Keyed;
 pub use layer_place::LayerPlace;
+pub use located::Located;
 #[cfg(all(feature = "host", target_os = "windows"))]
 pub(crate) use located::intersect;
-pub use located::Located;
 pub use node::SceneNode;
 pub use split::SplitMark;
 pub use visual::Visual;

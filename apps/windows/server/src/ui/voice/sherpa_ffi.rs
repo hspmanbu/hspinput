@@ -390,11 +390,7 @@ pub(super) fn decode(model_dir: &Path, samples: &[f32]) -> Result<String, String
             (engine.api.vad_reset)(engine.vad);
             let mut off = 0;
             while off + VAD_WINDOW <= samples.len() {
-                (engine.api.vad_accept)(
-                    engine.vad,
-                    samples[off..].as_ptr(),
-                    VAD_WINDOW as i32,
-                );
+                (engine.api.vad_accept)(engine.vad, samples[off..].as_ptr(), VAD_WINDOW as i32);
                 off += VAD_WINDOW;
             }
             if off < samples.len() {
@@ -437,7 +433,12 @@ fn decode_slice(engine: &CachedEngine, samples: &[f32]) -> String {
         if stream.is_null() {
             return String::new();
         }
-        (engine.api.accept_offline)(stream, SAMPLE_RATE as i32, samples.as_ptr(), samples.len() as i32);
+        (engine.api.accept_offline)(
+            stream,
+            SAMPLE_RATE as i32,
+            samples.as_ptr(),
+            samples.len() as i32,
+        );
         (engine.api.decode_offline)(engine.rec, stream);
         let raw_ptr = (engine.api.result_json)(stream);
         let text = if raw_ptr.is_null() {

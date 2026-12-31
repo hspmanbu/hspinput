@@ -108,7 +108,9 @@ pub fn view(
             Style::default(),
             Visual::Text {
                 text: msg.clone(),
-                style: page.theme.text(13.0, 500, bamboo_slip::Color::rgb(0xFF, 0xFF, 0xFF)),
+                style: page
+                    .theme
+                    .text(13.0, 500, bamboo_slip::Color::rgb(0xFF, 0xFF, 0xFF)),
             },
             &[],
         )?;

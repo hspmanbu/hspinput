@@ -144,7 +144,11 @@ pub(super) fn draw_breed_markings(
                 0.92,
             );
             // 额头经典虎斑 M 纹（三条短纵纹）
-            for (dx, dy0, dy1) in [(-5.5, -19.5, -11.5), (0.0, -21.0, -11.0), (5.5, -19.5, -11.5)] {
+            for (dx, dy0, dy1) in [
+                (-5.5, -19.5, -11.5),
+                (0.0, -21.0, -11.0),
+                (5.5, -19.5, -11.5),
+            ] {
                 draw_segment(
                     pixels,
                     w,
@@ -212,7 +216,17 @@ pub(super) fn draw_face(
         Expression::Normal => {
             for ex in [left_ex, right_ex] {
                 // 深色眼眶
-                fill_ellipse_alpha(pixels, w, h, s(ex), s(eye_y), s(5.6), s(6.2), [18, 20, 26], 1.0);
+                fill_ellipse_alpha(
+                    pixels,
+                    w,
+                    h,
+                    s(ex),
+                    s(eye_y),
+                    s(5.6),
+                    s(6.2),
+                    [18, 20, 26],
+                    1.0,
+                );
                 // 渐变虹膜
                 fill_ellipse_alpha(
                     pixels,
@@ -425,4 +439,3 @@ pub(super) fn draw_face(
         draw_segment(pixels, w, h, s(x0), s(y0), s(x1), s(y1), s(1.0), whisker);
     }
 }
-

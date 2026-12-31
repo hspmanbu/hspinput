@@ -435,10 +435,7 @@ impl App for Settings {
                 }
                 self.write(section, key, value);
                 if auto_enable_clip {
-                    self.notice = Some((
-                        "sync-lan",
-                        "已自动启用剪贴板以支持局域网同步".to_owned(),
-                    ));
+                    self.notice = Some(("sync-lan", "已自动启用剪贴板以支持局域网同步".to_owned()));
                 }
                 if section == "general" && key == "learning_language" {
                     self.sync_translation_branch();
