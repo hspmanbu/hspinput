@@ -358,11 +358,17 @@ pub(super) fn render(
     let (left_paw, right_paw) = match state.paw {
         Paw::Left => {
             let t = state.target_pos.unwrap_or((64.0, 77.0));
-            (lerp_paw(left_rest, t, paw_k), (right_rest.0, right_rest.1, 0.0))
+            (
+                lerp_paw(left_rest, t, paw_k),
+                (right_rest.0, right_rest.1, 0.0),
+            )
         }
         Paw::Right => {
             let t = state.target_pos.unwrap_or((114.0, 77.0));
-            ((left_rest.0, left_rest.1, 0.0), lerp_paw(right_rest, t, paw_k))
+            (
+                (left_rest.0, left_rest.1, 0.0),
+                lerp_paw(right_rest, t, paw_k),
+            )
         }
         Paw::Idle => (
             (left_rest.0, left_rest.1 + breath * 0.35, 0.0),
@@ -431,17 +437,11 @@ pub(super) fn render(
     }
 
     // 底部 5 个紧凑可点击徽章（保留全部现有中英文/全半角/符号/语音/设置快捷操作）
-    let mode_text = match view_data.mode {
-        StatusMode::Chinese => "中",
-        StatusMode::Zhuyin => "注",
-        StatusMode::English => "En",
-        StatusMode::Vietnamese => "Vi",
+    let mode_text = match view_data.status {
+        StatusMode::Zhuyin => "注".to_owned(),
+        _ => view_data.mode.input.clone(),
     };
-    let punct_text = if view_data.full_width_punct {
-        "，。"
-    } else {
-        ",."
-    };
+    let punct_text = if view_data.full_width { "。" } else { "." };
     let voice_recording = crate::ui::voice::is_recording();
     let voice_text = if voice_recording { "录" } else { "语" };
     let badge_bg = if dark { [32, 52, 58] } else { [255, 255, 255] };
@@ -449,12 +449,27 @@ pub(super) fn render(
     let badge_rec = [228, 76, 76];
     let badge_rim = if dark { [58, 96, 94] } else { [186, 214, 210] };
 
-    let labels: [(&str, bool, bool, StatusAction); 5] = [
-        (mode_text, view_data.mode != StatusMode::English, false, StatusAction::ToggleMode),
-        (punct_text, view_data.full_width_punct, false, StatusAction::TogglePunct),
-        ("符", false, false, StatusAction::OpenSymbols),
-        (voice_text, false, voice_recording, StatusAction::ToggleVoice),
-        ("⚙", false, false, StatusAction::OpenSettings),
+    let labels: [(String, bool, bool, StatusAction); 5] = [
+        (mode_text, true, false, StatusAction::ToggleMode),
+        (
+            punct_text.to_owned(),
+            view_data.full_width,
+            false,
+            StatusAction::TogglePunctuation,
+        ),
+        ("符".to_owned(), false, false, StatusAction::OpenSymbolPanel),
+        (
+            voice_text.to_owned(),
+            false,
+            voice_recording,
+            StatusAction::ToggleVoice,
+        ),
+        (
+            "\u{2699}".to_owned(),
+            false,
+            false,
+            StatusAction::OpenSettings,
+        ),
     ];
 
     let mut regions = Vec::with_capacity(5);
@@ -589,18 +604,27 @@ mod tests {
         let mut state = CatState::default();
         state.on_key_at(Some('h'), false, t0);
         // 300ms 时漂浮字母仍在上升淡出，保持 30 FPS
-        assert_eq!(state.on_timer_at(t0 + Duration::from_millis(300)), Some(ACTIVE_TICK_MS));
+        assert_eq!(
+            state.on_timer_at(t0 + Duration::from_millis(300)),
+            Some(ACTIVE_TICK_MS)
+        );
         assert_eq!(state.paw, Paw::Idle);
         assert_eq!(state.floats.len(), 1);
         assert!(!state.sleeping);
 
         // 5 秒后字母已淡出消失，但小猫仍保持清醒呼吸（不提前打盹）
-        assert_eq!(state.on_timer_at(t0 + Duration::from_secs(5)), Some(AWAKE_IDLE_TICK_MS));
+        assert_eq!(
+            state.on_timer_at(t0 + Duration::from_secs(5)),
+            Some(AWAKE_IDLE_TICK_MS)
+        );
         assert!(state.is_idle());
         assert!(!state.sleeping);
 
         // 20 秒仍清醒
-        assert_eq!(state.on_timer_at(t0 + Duration::from_secs(20)), Some(AWAKE_IDLE_TICK_MS));
+        assert_eq!(
+            state.on_timer_at(t0 + Duration::from_secs(20)),
+            Some(AWAKE_IDLE_TICK_MS)
+        );
         assert!(!state.sleeping);
 
         // 满 25 秒才柔和入睡并停掉定时器（零 CPU）

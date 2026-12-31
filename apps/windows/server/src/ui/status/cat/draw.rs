@@ -162,7 +162,17 @@ pub(super) fn draw_scene(
     );
 
     // 6. 灵动大眼 + 鼻子 + ω 猫嘴 + 胡须
-    draw_face(pixels, w, h, scale, pal, head_cx, head_cy, pose.expr, pose.gaze_x);
+    draw_face(
+        pixels,
+        w,
+        h,
+        scale,
+        pal,
+        head_cx,
+        head_cy,
+        pose.expr,
+        pose.gaze_x,
+    );
 
     // 7. 桌面台面（双层柔和立体台面，下缘预留 5 格状态条）
     let desk_top = if dark { [22, 36, 42] } else { [242, 248, 247] };
