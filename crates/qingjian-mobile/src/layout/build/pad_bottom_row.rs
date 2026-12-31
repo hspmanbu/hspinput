@@ -33,7 +33,7 @@ pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec
     }
     let space_w = if metrics.needs_globe_key { 4.05 } else { 5.0 };
     row.push(KeySpec::simple(
-        "青简",
+        "H输入",
         None,
         space_w,
         KeyStyle::Normal,

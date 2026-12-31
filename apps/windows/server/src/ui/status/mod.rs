@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{
     COLORREF, E_INVALIDARG, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
@@ -78,6 +79,12 @@ pub(super) struct StatusBar {
 
     /// 打字小猫纯内存状态（仅 UI 线程读写）。
     cat_state: RefCell<cat::CatState>,
+
+    /// 打字小猫低级键盘观察钩子（仅在小猫模式且可见时安装，隐藏/切换时摘除）。
+    cat_hook: RefCell<Option<cat::CatKeyHook>>,
+
+    /// 密码框隐私保护截止时刻（由 TSF 上报 `private = true` 续期，期间全局钩子不展示字符）。
+    private_until: Cell<Option<Instant>>,
 
     /// 前台窗口变化钩子（RAII）。
     _foreground_hook: ForegroundHook,
@@ -153,6 +160,8 @@ impl StatusBar {
             dark: Cell::new(dark),
             placement,
             cat_state: RefCell::new(cat::CatState::default()),
+            cat_hook: RefCell::new(None),
+            private_until: Cell::new(None),
             _foreground_hook: foreground_hook,
             painter,
         })
@@ -170,12 +179,13 @@ impl StatusBar {
 
     pub(super) fn hide(&self) {
         let _ = unsafe { KillTimer(Some(self.hwnd), cat::TIMER_ID) };
+        *self.cat_hook.borrow_mut() = None;
         self.placement.visible.set(false);
         self.placement.foreground.on_hide();
         fullscreen::hide(self.hwnd, &self.placement.fullscreen_hidden);
     }
 
-    /// 2D 打字小猫按键反馈（仅内存状态；非小猫模式或不可见时忽略，零 CPU）。
+    /// 2D 打字小猫按键反馈（TSF 通路：用于同步密码框隐私态；仅当全局钩子未能安装时兜底驱动按键）。
     pub(super) fn on_cat_key(&self, key: Option<char>, private: bool) {
         let is_cat = self
             .data
@@ -185,9 +195,56 @@ impl StatusBar {
         if !is_cat || !self.placement.visible.get() {
             return;
         }
-        let delay = self.cat_state.borrow_mut().on_key(key, private);
+        if private {
+            self.private_until
+                .set(Some(Instant::now() + Duration::from_millis(1200)));
+            let delay = self.cat_state.borrow_mut().on_key_label(None, true);
+            let _ = unsafe { SetTimer(Some(self.hwnd), cat::TIMER_ID, delay, None) };
+            self.render();
+            return;
+        }
+        // 全局键盘钩子已就绪时，所有物理按键（含中/英/空格/功能键）均由钩子统一驱动，避免重复触发
+        if self.cat_hook.borrow().is_some() {
+            return;
+        }
+        let delay = self.cat_state.borrow_mut().on_key(key, false);
         let _ = unsafe { SetTimer(Some(self.hwnd), cat::TIMER_ID, delay, None) };
         self.render();
+    }
+
+    pub(super) fn is_cat_vk(&self, msg: &MSG) -> bool {
+        msg.message == cat::WM_CAT_VK && msg.hwnd == self.hwnd
+    }
+
+    /// 全局键盘钩子回调：无论中/英文、是否组句或连续敲击空格，每次真实按键均即时拍爪并弹出气泡。
+    pub(super) fn on_cat_vk(&self, vk: u32) {
+        let is_cat = self
+            .data
+            .borrow()
+            .as_ref()
+            .is_some_and(|v| v.style == StatusBarStyle::Cat);
+        if !is_cat || !self.placement.visible.get() {
+            return;
+        }
+        let private = self
+            .private_until
+            .get()
+            .is_some_and(|until| Instant::now() < until);
+        let label = (!private).then(|| cat::vk_to_label(vk));
+        let delay = self.cat_state.borrow_mut().on_key_label(label, private);
+        let _ = unsafe { SetTimer(Some(self.hwnd), cat::TIMER_ID, delay, None) };
+        self.render();
+    }
+
+    fn sync_cat_hook(&self, want_hook: bool) {
+        let mut slot = self.cat_hook.borrow_mut();
+        if want_hook {
+            if slot.is_none() {
+                *slot = cat::CatKeyHook::install(self.hwnd);
+            }
+        } else {
+            *slot = None;
+        }
     }
 
     pub(super) fn redraw_if_visible(&self) {
@@ -377,6 +434,7 @@ impl StatusBar {
         };
         if updated.is_ok() {
             self.placement.visible.set(true);
+            self.sync_cat_hook(is_cat);
             self.placement.foreground.on_show();
             fullscreen::show(self.hwnd, &self.placement.fullscreen_hidden);
         } else {
@@ -512,6 +570,7 @@ fn paint_cells(
 impl Drop for StatusBar {
     fn drop(&mut self) {
         let _ = unsafe { KillTimer(Some(self.hwnd), cat::TIMER_ID) };
+        *self.cat_hook.borrow_mut() = None;
         PLACEMENTS.with(|map| map.borrow_mut().remove(&(self.hwnd.0 as isize)));
         let _ = unsafe { DestroyWindow(self.hwnd) };
     }

@@ -212,10 +212,14 @@ pub enum Message {
     SyncUnpair(String),
     /// 立即执行一次加密 WebDAV 同步。
     WebdavSyncNow,
-    /// 下载 / 更新离线语音模型。
-    DownloadVoiceModel,
-    /// 删除已下载的离线语音模型。
-    DeleteVoiceModel,
+    /// 刷新服务端离线语音模型预设列表。
+    RefreshVoiceCatalog,
+    /// 切换当前使用的离线语音模型预设。
+    SelectVoicePreset(String),
+    /// 下载 / 校验指定离线语音模型预设。
+    DownloadVoicePreset(String),
+    /// 删除指定离线语音模型预设。
+    DeleteVoicePreset(String),
     /// 打开离线语音模型目录。
     OpenVoiceModelDir,
     /// 点了 ⓘ、「了解更多」或页面的帮助：打开这个网址（官网文档的一段）。

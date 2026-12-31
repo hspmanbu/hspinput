@@ -60,11 +60,11 @@ pub const SENTENCE_START: &str = "<s>";
 pub const USER_LAMBDA: f64 = 0.8;
 
 /// 个人插值权重 μ = c(v)/(c(v)+K)：前词见过 K 次时个人数据与静态模型各占一半（再受封顶限制）。
-/// 取 8 是为了一次误选翻不过静态 bigram，选两次才翻。
-pub const CONFIDENCE_K: f64 = 8.0;
+/// 取 4.0 兼顾抗误选与更快的个人词频自适应。
+pub const CONFIDENCE_K: f64 = 4.0;
 
-/// 个人插值权重的封顶：用户数据再多，没见过的接续也最多打这个折，保留说新话的余地。
-pub const MAX_CONFIDENCE: f64 = 0.5;
+/// 个人插值权重的封顶：适度提升至 0.65，让常用词更快稳居前排，同时保留说新话的余地。
+pub const MAX_CONFIDENCE: f64 = 0.65;
 
 /// 个人三元的绝对折扣 D：每条见过的三元接续让出 D 份概率给二元回退，见得少的上文回退得多。
 /// 0.75 是 n-gram 平滑的惯用值，个人数据量小、一次见过的接续占多数时它决定了三元能压过二元多少。
@@ -126,9 +126,9 @@ pub const NBEST_HISTORIES: usize = 4;
 /// 语言模型不认识、只能按词库词频兜底的词扣多少分：模型见过的词更可信。
 pub const FALLBACK_PENALTY: f64 = -4.0;
 
-/// 补充词库（通用大词库）的词兜底时再扣多少：一百多万条里有不少语料片段（们最想 / 咋嫩），
-/// 不多扣的话它们会顶掉常用词的敲错纠正（`zanen` 出 咋嫩 而不是 咱们）。
-pub const SECONDARY_PENALTY: f64 = -2.0;
+/// 补充词库（通用大词库）的词兜底时再扣多少：既避免语料片段顶掉主词库敲错纠正，
+/// 又不过度压制通用大词库里的现代常用词。
+pub const SECONDARY_PENALTY: f64 = -1.2;
 
 /// 读音少见的代价 `-ln(读音占比)`（[`qingjian_dictionary::Match::reading_share`]），整句词图与词级排序共用：
 /// 语言模型按字形计数，不扣的话 `ditu` 会拼出 的图、`ou` 首选 区。

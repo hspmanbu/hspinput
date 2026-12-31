@@ -86,7 +86,7 @@ pub(in crate::layout) fn build_japanese(
     ));
     let space_weight = if metrics.needs_globe_key { 2.05 } else { 3.0 };
     bottom.push(KeySpec::simple(
-        "青简",
+        "H输入",
         None,
         space_weight,
         KeyStyle::Normal,

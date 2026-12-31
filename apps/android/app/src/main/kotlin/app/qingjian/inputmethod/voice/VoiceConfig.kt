@@ -14,6 +14,7 @@ class VoiceConfig(
     private val apiKey: String?,
     val modelRepoUrl: String = DEFAULT_MODEL_REPO,
     val modelToken: String = "",
+    val modelPreset: String = DEFAULT_MODEL_PRESET,
 ) {
     /** 选了服务且填了密钥（或离线模型已就绪）才算配好。 */
     val ready get() = when (provider) {
@@ -45,6 +46,9 @@ class VoiceConfig(
         /** 默认离线语音模型仓库根地址，支持用户改为自建加速仓库。 */
         const val DEFAULT_MODEL_REPO = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
 
+        /** 默认离线模型预设 ID。 */
+        const val DEFAULT_MODEL_PRESET = "sensevoice-vad"
+
         /** 豆包流式语音识别模型 2.0 的两种计费方式（与 Rust 侧 `VolcengineConfig` 的常数一致）。 */
         const val RESOURCE_HOURLY = "volc.seedasr.sauc.duration"
         const val RESOURCE_CONCURRENT = "volc.seedasr.sauc.concurrent"
@@ -52,6 +56,8 @@ class VoiceConfig(
         const val KEY_PROVIDER = "provider"
         const val KEY_RESOURCE = "resource_id"
         const val KEY_MODEL_REPO = "model_repo_url"
+        const val KEY_MODEL_PRESET = "model_preset"
+        const val KEY_CATALOG_CACHE = "model_catalog_cache"
         private const val KEY_CIPHER = "api_key_cipher"
         private const val KEY_MODEL_TOKEN_CIPHER = "model_token_cipher"
 
@@ -63,6 +69,7 @@ class VoiceConfig(
                 prefs.getString(KEY_CIPHER, null)?.let(SecretStore::open),
                 prefs.getString(KEY_MODEL_REPO, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_REPO,
                 prefs.getString(KEY_MODEL_TOKEN_CIPHER, null)?.let(SecretStore::open).orEmpty(),
+                prefs.getString(KEY_MODEL_PRESET, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_PRESET,
             )
         }
 

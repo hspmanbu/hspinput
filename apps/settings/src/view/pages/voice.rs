@@ -1,4 +1,4 @@
-//! 「离线语音」页：配置自建模型仓库地址、拉取/校验/删除 SenseVoiceSmall int8 + Silero VAD 模型并查看运行库状态。
+//! 「离线语音」页：配置自建模型仓库地址、拉取服务端多套离线模型预设、按需下载/校验/切换与删除。
 
 use bamboo_slip::taffy::NodeId;
 use bamboo_slip::{
@@ -15,25 +15,17 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
     let theme = &page.theme;
     let cfg = &page.settings.config.voice;
     let dl = page.settings.voice_job.snapshot();
-    let dir = voice_download::model_dir();
-    let (installed, total_bytes) = dir
-        .as_deref()
-        .map(qingjian_download::voice::installed_summary)
-        .unwrap_or((false, 0));
+    let root = voice_download::models_root();
     let runtime_ok = voice_download::runtime_present();
 
     let mut out = Vec::new();
-    out.push(section_title(
-        ui,
-        theme,
-        "离线语音识别（SenseVoiceSmall int8 + Silero VAD）",
-    )?);
+    out.push(section_title(ui, theme, "离线语音识别（多模型预设）")?);
 
     let mut rows = vec![toggle_info(
         ui,
         page,
         "启用离线语音入口",
-        Some("点击悬浮状态条或打字小猫底部的「语」话筒格开始录音，再次点击结束识别并自动上屏"),
+        Some("点击悬浮状态条或打字小猫底部的「语」话筒格开始录音，支持实时流式上屏，再点一次结束"),
         ("voice", "enabled"),
         cfg.enabled,
         false,
@@ -41,7 +33,7 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
 
     if let Some(edit) = page.settings.fields.get(&FieldId::VoiceModelRepo) {
         let input = TextField::new(edit)
-            .placeholder("http://你的服务器IP:18080")
+            .placeholder("http://你的服务器IP:18080/m/dl")
             .width(260.0)
             .build(
                 ui,
@@ -53,7 +45,7 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
             )?;
         rows.push(
             SettingRow::new("模型仓库地址")
-                .detail("填写自建模型下载服务地址（优先读取 manifest.json 校验 SHA-256，支持 HTTP/HTTPS）")
+                .detail("填写自建模型下载服务地址（自动读取 catalog.json 多模型清单与 SHA-256 校验）")
                 .control(input)
                 .build(ui, theme)?,
         );
@@ -82,86 +74,144 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
             )?;
         rows.push(
             SettingRow::new("下载口令（选填）")
-                .detail("服务端开启鉴权时填写，自动以 Bearer Token 校验，仅加密/本地存放在 .env 中")
+                .detail("服务端开启鉴权时填写，自动以 Bearer Token 校验，仅存放在本机 .env 中")
                 .control(input)
                 .build(ui, theme)?,
         );
     }
 
     let runtime_text = if runtime_ok {
-        "已内置 sherpa-onnx-c-api.dll（就绪）"
+        "已内置 sherpa-onnx-c-api.dll（支持改良伪流式 + 真流式 + 标点）"
     } else if cfg!(windows) {
         "未检测到 sherpa-onnx-c-api.dll（请使用 CI 正式安装包）"
     } else {
         "离线语音运行库仅在 Windows 与 Android 打包"
     };
-    rows.push(
-        SettingRow::new("本地推理运行库")
-            .detail(runtime_text)
-            .build(ui, theme)?,
-    );
-
-    let model_detail = if dl.running {
-        dl.progress.clone()
-    } else if installed {
-        format!(
-            "已下载（{} MB）· 包含 model.int8.onnx / tokens.txt / silero_vad.onnx",
-            total_bytes / (1024 * 1024)
-        )
+    let refresh_btn = Button::new(if dl.running {
+        "任务进行中…"
     } else {
-        "尚未下载离线语音模型（约 230 MB）".to_owned()
-    };
-
-    let dl_btn = Button::new(if dl.running {
-        "下载中…"
-    } else if installed {
-        "更新 / 校验模型"
-    } else {
-        "下载模型"
+        "刷新仓库列表"
     })
-    .primary()
     .disabled(dl.running)
-    .build(ui, theme, "voice-download", Message::DownloadVoiceModel)?;
-
+    .build(ui, theme, "voice-refresh", Message::RefreshVoiceCatalog)?;
     rows.push(with_notice(
         ui,
         page,
-        SettingRow::new("模型文件状态")
-            .detail(&model_detail)
-            .control(dl_btn),
+        SettingRow::new("本地推理运行库")
+            .detail(runtime_text)
+            .control(refresh_btn),
         "voice",
     )?);
 
     out.push(group(ui, theme, &rows)?);
 
-    let mut action_btns: Vec<NodeId> = Vec::new();
+    if dl.running && !dl.progress.is_empty() {
+        out.push(paragraph(ui, theme, &dl.progress, Some(theme.colors.accent))?);
+    } else if let Some(msg) = &dl.last_message {
+        out.push(paragraph(ui, theme, msg, Some(theme.colors.secondary))?);
+    }
+
+    // 服务端可选离线模型组合列表
+    out.push(section_title(ui, theme, "可选离线模型组合（按需下载与切换）")?);
+    let mut preset_rows = Vec::new();
+    for preset in &dl.catalog.presets {
+        let (installed, local_bytes) = root
+            .as_deref()
+            .map(|r| qingjian_download::voice::preset_installed_summary(r, preset))
+            .unwrap_or((false, 0));
+        let is_active = cfg.model_preset == preset.id;
+        let is_this_dl = dl.running && dl.active_preset_id.as_deref() == Some(preset.id.as_str());
+        let mb = if installed && local_bytes > 0 {
+            local_bytes / (1024 * 1024)
+        } else {
+            preset.total_bytes / (1024 * 1024)
+        };
+        let status_prefix = if is_this_dl {
+            "下载中…"
+        } else if installed && is_active {
+            "当前使用"
+        } else if installed {
+            "已下载"
+        } else {
+            "未下载"
+        };
+        let title = if preset.tag.is_empty() {
+            preset.name.clone()
+        } else {
+            format!("{} · {}", preset.name, preset.tag)
+        };
+        let detail = format!("[{status_prefix} · {mb} MB] {}", preset.description);
+
+        let mut btns: Vec<NodeId> = Vec::new();
+        if installed {
+            let use_btn = if is_active {
+                Button::new("当前使用").disabled(true).build(
+                    ui,
+                    theme,
+                    ("voice-use", preset.id.as_str()),
+                    Message::SelectVoicePreset(preset.id.clone()),
+                )?
+            } else {
+                Button::new("启用").primary().build(
+                    ui,
+                    theme,
+                    ("voice-use", preset.id.as_str()),
+                    Message::SelectVoicePreset(preset.id.clone()),
+                )?
+            };
+            btns.push(use_btn);
+            let verify_btn = Button::new("校验").disabled(dl.running).build(
+                ui,
+                theme,
+                ("voice-dl", preset.id.as_str()),
+                Message::DownloadVoicePreset(preset.id.clone()),
+            )?;
+            btns.push(verify_btn);
+            let del_btn = Button::new("删除").disabled(dl.running).build(
+                ui,
+                theme,
+                ("voice-del", preset.id.as_str()),
+                Message::DeleteVoicePreset(preset.id.clone()),
+            )?;
+            btns.push(del_btn);
+        } else {
+            let dl_btn = Button::new(if is_this_dl { "下载中…" } else { "下载" })
+                .primary()
+                .disabled(dl.running)
+                .build(
+                    ui,
+                    theme,
+                    ("voice-dl", preset.id.as_str()),
+                    Message::DownloadVoicePreset(preset.id.clone()),
+                )?;
+            btns.push(dl_btn);
+        }
+        let controls = toolbar(ui, theme, &btns)?;
+        preset_rows.push(
+            SettingRow::new(&title)
+                .detail(&detail)
+                .control(controls)
+                .build(ui, theme)?,
+        );
+    }
+    out.push(group(ui, theme, &preset_rows)?);
+
     let open_btn = Button::new("打开模型目录").build(
         ui,
         theme,
         "voice-open-dir",
         Message::OpenVoiceModelDir,
     )?;
-    action_btns.push(open_btn);
-    if installed && !dl.running {
-        let del_btn = Button::new("删除已下载模型").build(
-            ui,
-            theme,
-            "voice-delete",
-            Message::DeleteVoiceModel,
-        )?;
-        action_btns.push(del_btn);
-    }
-    let dir_hint = dir
-        .map(|p| format!("模型路径：{}", p.display()))
+    let dir_hint = root
+        .map(|p| {
+            format!(
+                "模型目录：{}（3 套真流式共用标点模型，不重复下载）",
+                p.display()
+            )
+        })
         .unwrap_or_default();
     let hint_node = paragraph(ui, theme, &dir_hint, Some(theme.colors.secondary))?;
-    let mut bar_items = vec![hint_node];
-    bar_items.extend(action_btns);
-    out.push(toolbar(ui, theme, &bar_items)?);
-
-    if let Some(msg) = &dl.last_message {
-        out.push(paragraph(ui, theme, msg, Some(theme.colors.secondary))?);
-    }
+    out.push(toolbar(ui, theme, &[hint_node, open_btn])?);
 
     Ok(out)
 }

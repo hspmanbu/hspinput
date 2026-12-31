@@ -9,10 +9,10 @@ use crate::link::Pairing;
 
 impl ClipboardApp {
     pub(super) fn shown_name(&self) -> String {
-        if self.link.service().is_some() {
+        if self.link.service().is_some() && !self.link.name.is_empty() {
             self.link.name.clone()
         } else {
-            self.settings.device_name.clone()
+            self.link.effective_name(&self.settings)
         }
     }
 

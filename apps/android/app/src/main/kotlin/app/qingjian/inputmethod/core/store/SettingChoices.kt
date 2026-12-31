@@ -43,11 +43,11 @@ object SettingChoices {
         List(array.length(), array::getInt)
     }
 
-    val defaultEmoji: Int by lazy { json.optInt("default_emoji", 3) }
+    val defaultEmoji: Int by lazy { json.optInt("default_emoji", 1) }
 
-    val defaultKaomoji: Int by lazy { json.optInt("default_kaomoji", 1) }
+    val defaultKaomoji: Int by lazy { json.optInt("default_kaomoji", 0) }
 
-    val defaultSymbols: Int by lazy { json.optInt("default_symbols", 1) }
+    val defaultSymbols: Int by lazy { json.optInt("default_symbols", 0) }
 
     val englishMaxLimit: Int by lazy { json.optInt("english_max_limit", 4) }
 

@@ -1,18 +1,19 @@
 //! Windows 离线语音识别入口（状态条 / 打字小猫「语」话筒格触发）。
 //!
-//! - 模型目录：`%LOCALAPPDATA%\hspinput\downloads\models\sensevoice\`
-//!   （`model.int8.onnx`、`tokens.txt`、`silero_vad.onnx`）。
-//! - 点击一次「语」开始 16kHz PCM 录音（按钮变红提示），再点一次结束并后台调用 `sherpa-onnx-c-api.dll`
-//!   （Silero VAD + SenseVoiceSmall int8）解码，完成后通过 `SendInput` Unicode 事件上屏至当前焦点应用。
+//! - 支持多套离线语音模型预设（`%LOCALAPPDATA%\hspinput\downloads\models\`）：
+//!   `sensevoice-vad`（改良伪流式）、`zipformer-zh-2025-punct`、`zipformer-bilingual-punct`、`paraformer-bilingual-punct`。
+//! - 点击一次「语」开始 16kHz PCM 流式采集（按钮变红提示），停顿处即刻上屏，再点一次结束并冲刷尾段。
 
 mod capture;
 mod sherpa_ffi;
+mod sherpa_types;
 
 use std::mem::size_of;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use qingjian_download::voice::{VoicePreset, default_catalog, find_preset, preset_installed_summary};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput,
     VIRTUAL_KEY,
@@ -27,24 +28,33 @@ pub(super) fn is_recording() -> bool {
     RECORDING.load(Ordering::Acquire)
 }
 
-/// 返回 Windows 端 SenseVoiceSmall + Silero VAD 模型目录。
-pub(super) fn model_dir() -> Option<PathBuf> {
+/// 返回 Windows 端离线语音模型根目录（`%LOCALAPPDATA%\hspinput\downloads\models`）。
+pub(super) fn models_root() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")?;
     Some(
         PathBuf::from(base)
             .join("hspinput")
             .join("downloads")
-            .join("models")
-            .join("sensevoice"),
+            .join("models"),
     )
 }
 
-pub(super) fn is_installed() -> bool {
-    model_dir().is_some_and(|dir| {
-        dir.join("model.int8.onnx").is_file()
-            && dir.join("tokens.txt").is_file()
-            && dir.join("silero_vad.onnx").is_file()
-    })
+/// 按用户配置挑选当前已安装的离线模型预设；若所选尚未下载则自动回退到任一已安装预设。
+fn active_installed_preset(root: &Path) -> Option<VoicePreset> {
+    let catalog = default_catalog();
+    let configured_id = qingjian_platform::dirs::user_dirs()
+        .map(|d| qingjian_platform::Config::load(&d.config()).voice.model_preset)
+        .unwrap_or_else(|| qingjian_download::voice::DEFAULT_PRESET_ID.to_owned());
+
+    if let Some(p) = find_preset(&catalog, &configured_id)
+        && preset_installed_summary(root, p).0
+    {
+        return Some(p.clone());
+    }
+    catalog
+        .presets
+        .into_iter()
+        .find(|p| preset_installed_summary(root, p).0)
 }
 
 /// 切换离线语音录音 / 结束识别上屏；未安装模型或缺少运行库时自动打开「离线语音」设置页。
@@ -57,51 +67,52 @@ pub(super) fn toggle() {
             flag.store(false, Ordering::Release);
         }
         RECORDING.store(false, Ordering::Release);
-        tracing::info!("offline voice recording stopped; decoding...");
+        tracing::info!("offline voice recording stopped; flushing...");
         return;
     }
 
-    if !is_installed() || !sherpa_ffi::runtime_available() {
+    let Some(root) = models_root() else {
+        return;
+    };
+    let preset = active_installed_preset(&root);
+    if preset.is_none() || !sherpa_ffi::runtime_available() {
         tracing::info!(
-            dir = ?model_dir(),
-            models_ok = is_installed(),
+            dir = ?root,
+            models_ok = preset.is_some(),
             dll_ok = sherpa_ffi::runtime_available(),
             "offline voice not ready; opening voice settings page"
         );
         super::launch_sibling("hspinput-settings.exe", &["--page", "voice"]);
         return;
     }
-
-    let Some(dir) = model_dir() else {
+    let Some(preset) = preset else {
         return;
     };
+
     let flag = Arc::new(AtomicBool::new(true));
     let lock = STOP_FLAG.get_or_init(|| std::sync::Mutex::new(None));
     if let Ok(mut guard) = lock.lock() {
         *guard = Some(Arc::clone(&flag));
     }
     RECORDING.store(true, Ordering::Release);
-    tracing::info!("offline voice recording started");
+    tracing::info!(preset = %preset.id, "offline voice streaming started");
 
     let _ = std::thread::Builder::new()
         .name("hspinput-win-voice".to_owned())
         .spawn(move || {
-            let pcm = match capture::record_until_stopped(flag) {
-                Ok(pcm) => pcm,
-                Err(err) => {
-                    RECORDING.store(false, Ordering::Release);
-                    tracing::warn!(%err, "offline voice capture failed");
-                    return;
+            let res = sherpa_ffi::run_streaming_session(&root, &preset, flag, |text| {
+                if !text.is_empty() {
+                    tracing::info!(
+                        preset = %preset.id,
+                        chars = text.chars().count(),
+                        "offline voice segment committed"
+                    );
+                    commit_unicode(text);
                 }
-            };
+            });
             RECORDING.store(false, Ordering::Release);
-            match sherpa_ffi::decode(&dir, &pcm) {
-                Ok(text) if !text.is_empty() => {
-                    tracing::info!(chars = text.chars().count(), "offline voice recognized");
-                    commit_unicode(&text);
-                }
-                Ok(_) => tracing::info!("offline voice produced empty result"),
-                Err(err) => tracing::warn!(%err, "offline voice decode failed"),
+            if let Err(err) = res {
+                tracing::warn!(%err, preset = %preset.id, "offline voice session failed");
             }
         });
 }

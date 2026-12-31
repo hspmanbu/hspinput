@@ -10,7 +10,11 @@ mod breeds;
 mod draw;
 mod face;
 mod glyph;
+mod key_hook;
 mod sdf;
+
+pub(in crate::ui) use self::key_hook::WM_CAT_VK;
+pub(super) use self::key_hook::{CatKeyHook, vk_to_label};
 
 use std::time::{Duration, Instant};
 
@@ -67,10 +71,10 @@ pub(super) enum Paw {
     Right,
 }
 
-/// 一颗正在从键盘上方飘升并逐渐淡出的按键字母粒子（纯内存，不落盘）。
+/// 一颗正在从键盘上方飘升并逐渐淡出的按键气泡粒子（纯内存，不落盘）。
 #[derive(Debug, Clone)]
 pub(super) struct FloatingKey {
-    pub(super) ch: char,
+    pub(super) label: String,
     pub(super) origin_x: f32,
     pub(super) origin_y: f32,
     pub(super) drift_x: f32,
@@ -82,8 +86,8 @@ pub(super) struct FloatingKey {
 pub(super) struct CatState {
     pub(super) paw: Paw,
     next_left: bool,
-    /// 最近按下的字符（私密框恒为 `None`）。
-    pub(super) key: Option<char>,
+    /// 最近按下的按键标签（私密框恒为 `None`）。
+    pub(super) key: Option<String>,
     /// 对应迷你键盘的 `(row, col)` 与目标落爪坐标 `(x, y)`。
     pub(super) key_slot: Option<(u8, u8)>,
     pub(super) target_pos: Option<(f32, f32)>,
@@ -117,12 +121,24 @@ impl Default for CatState {
 }
 
 impl CatState {
-    /// 收到一次按键：按真实键位区落爪、生成上升渐隐字母气泡并更新连打加速表情；私密框不记录字符并捂脸。
+    /// 收到一次按键：按真实键位区落爪、生成上升渐隐按键气泡并更新连打加速表情；私密框不记录字符并捂脸。
     pub(super) fn on_key(&mut self, key: Option<char>, private: bool) -> u32 {
-        self.on_key_at(key, private, Instant::now())
+        let label = key.map(|ch| {
+            if ch == ' ' {
+                "␣".to_owned()
+            } else {
+                ch.to_ascii_uppercase().to_string()
+            }
+        });
+        self.on_key_label_at(label.as_deref(), private, Instant::now())
     }
 
-    fn on_key_at(&mut self, key: Option<char>, private: bool, now: Instant) -> u32 {
+    /// 收到一次全局钩子按键标签（中/英/空格/功能键全覆盖）。
+    pub(super) fn on_key_label(&mut self, label: Option<&str>, private: bool) -> u32 {
+        self.on_key_label_at(label, private, Instant::now())
+    }
+
+    fn on_key_label_at(&mut self, label: Option<&str>, private: bool, now: Instant) -> u32 {
         if let Some(prev) = self.last_key_at
             && now.duration_since(prev) <= Duration::from_millis(520)
         {
@@ -145,19 +161,14 @@ impl CatState {
             self.key_slot = None;
             self.target_pos = None;
             self.floats.clear();
-        } else if let Some(ch) = key {
-            let (is_left, slot, pos) = key_target(ch);
+        } else if let Some(lbl) = label {
+            let (is_left, slot, pos) = key_target(lbl, self.next_left);
             self.paw = if is_left { Paw::Left } else { Paw::Right };
             self.next_left = !is_left;
-            let disp = if ch == ' ' {
-                '␣'
-            } else {
-                ch.to_ascii_uppercase()
-            };
-            self.key = Some(disp);
+            self.key = Some(lbl.to_owned());
             self.key_slot = Some(slot);
             self.target_pos = Some(pos);
-            self.spawn_float(disp, pos, now);
+            self.spawn_float(lbl, pos, now);
         } else {
             self.paw = if self.next_left {
                 Paw::Left
@@ -172,7 +183,7 @@ impl CatState {
         ACTIVE_TICK_MS
     }
 
-    fn spawn_float(&mut self, ch: char, pos: (f32, f32), now: Instant) {
+    fn spawn_float(&mut self, label: &str, pos: (f32, f32), now: Instant) {
         self.floats
             .retain(|f| now.duration_since(f.spawned_at).as_millis() < u128::from(FLOAT_LIFE_MS));
         if self.floats.len() >= MAX_FLOATING_KEYS {
@@ -192,7 +203,7 @@ impl CatState {
             (pos.0 + 10.0).clamp(124.0, 156.0)
         };
         self.floats.push(FloatingKey {
-            ch,
+            label: label.to_owned(),
             origin_x,
             origin_y: 66.0,
             drift_x: sway,
@@ -429,7 +440,7 @@ pub(super) fn render(
         } else {
             ((1.0 - t) / 0.88).powf(1.35)
         };
-        draw_floating_key(pixels, w, h, scale, cx, cy, fl.ch, pop_scale, alpha, dark);
+        draw_floating_key(pixels, w, h, scale, cx, cy, &fl.label, pop_scale, alpha, dark);
     }
 
     if state.sleeping && state.floats.is_empty() {
@@ -573,23 +584,36 @@ mod tests {
         let t0 = Instant::now();
         let mut state = CatState::default();
         assert!(state.is_idle());
-        assert_eq!(state.on_key_at(Some('a'), false, t0), ACTIVE_TICK_MS);
+        assert_eq!(state.on_key_label_at(Some("A"), false, t0), ACTIVE_TICK_MS);
         assert_eq!(state.paw, Paw::Left);
-        assert_eq!(state.key, Some('A'));
+        assert_eq!(state.key.as_deref(), Some("A"));
         assert_eq!(state.key_slot, Some((1, 0)));
         assert_eq!(state.floats.len(), 1);
 
         assert_eq!(
-            state.on_key_at(Some('p'), false, t0 + Duration::from_millis(80)),
+            state.on_key_label_at(Some("P"), false, t0 + Duration::from_millis(80)),
             ACTIVE_TICK_MS
         );
         assert_eq!(state.paw, Paw::Right);
-        assert_eq!(state.key, Some('P'));
+        assert_eq!(state.key.as_deref(), Some("P"));
         assert_eq!(state.key_slot, Some((0, 9)));
         assert_eq!(state.floats.len(), 2);
 
+        // 连续多次空格每次都能触发交替拍爪与气泡
         assert_eq!(
-            state.on_key_at(Some('x'), true, t0 + Duration::from_millis(160)),
+            state.on_key_label_at(Some("␣"), false, t0 + Duration::from_millis(120)),
+            ACTIVE_TICK_MS
+        );
+        let paw1 = state.paw;
+        assert_eq!(
+            state.on_key_label_at(Some("␣"), false, t0 + Duration::from_millis(160)),
+            ACTIVE_TICK_MS
+        );
+        assert_ne!(state.paw, paw1);
+        assert_eq!(state.floats.len(), 4);
+
+        assert_eq!(
+            state.on_key_label_at(Some("X"), true, t0 + Duration::from_millis(200)),
             ACTIVE_TICK_MS
         );
         assert!(state.private_mode);
@@ -602,7 +626,7 @@ mod tests {
     fn stays_awake_for_long_idle_then_sleeps_after_25_seconds() {
         let t0 = Instant::now();
         let mut state = CatState::default();
-        state.on_key_at(Some('h'), false, t0);
+        state.on_key_label_at(Some("H"), false, t0);
         // 300ms 时漂浮字母仍在上升淡出，保持 30 FPS
         assert_eq!(
             state.on_timer_at(t0 + Duration::from_millis(300)),

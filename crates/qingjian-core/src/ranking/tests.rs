@@ -571,12 +571,12 @@ fn seventh_place_before_single_chars_goes_to_an_exact_homophone() {
 
 #[test]
 fn only_exact_homophones_take_the_seventh_place() {
-    // 6 个完整同音主词库词 + 1 个模糊音词 + 1 个补充词库整词 + 2 条长词猜测：
-    // 第 7 个位置谁都不占
+    // 7 个完整同音主词库词 + 1 个模糊音词 + 1 个补充词库整词 + 2 条长词猜测：
+    // 第 8 个位置谁都不占
     let single_chars = [
         "据", "巨", "居", "聚", "举", "局", "剧", "具", "距", "句", "菊", "俱", "拒", "橘",
     ];
-    let mut items: Vec<Scored<'_>> = ["举手", "巨兽", "聚首", "拒收", "据守", "沮授"]
+    let mut items: Vec<Scored<'_>> = ["举手", "巨兽", "聚首", "拒收", "据守", "沮授", "句首"]
         .into_iter()
         .map(|w| candidate(w, 6, false))
         .collect();
@@ -638,7 +638,7 @@ fn first_page_moves_the_second_emoji_before_the_seventh_word() {
         make(text, CandidateKind::Emoji, Some(reading), syl)
     };
 
-    // 7 个没选过的词 + 2 个表情：挪走第 2 个表情，7 个词与第一个单字都留在第一页
+    // 8 个没选过的词 + 2 个表情：挪走第 2 个表情，8 个词与第一个单字都留在第一页
     let mut jushou = vec![
         word("举手"),
         emoji("🙋", "举手", &["ju", "shou"]),
@@ -649,6 +649,7 @@ fn first_page_moves_the_second_emoji_before_the_seventh_word() {
         word("据守"),
         word("沮授"),
         word("句首"),
+        word("俱收"),
         word("据"),
         word("巨"),
         word("居首"),
@@ -668,6 +669,7 @@ fn first_page_moves_the_second_emoji_before_the_seventh_word() {
             "句首",
             "据",
             "巨",
+            "俱收",
             "🙋‍♀",
             "居首"
         ]
@@ -710,8 +712,8 @@ fn first_page_moves_the_second_emoji_before_the_seventh_word() {
 
 #[test]
 fn a_chosen_word_counts_toward_the_seventh_place() {
-    // 选过的词不占前 6 个名额，但排在前面的已经有 7 个词时，不再给完整同音词加位置
-    let names: Vec<String> = (1..=9).map(|i| format!("词{i}")).collect();
+    // 选过的词不占前 7 个名额，但排在前面的已经有 8 个词时，不再给完整同音词加位置
+    let names: Vec<String> = (1..=10).map(|i| format!("词{i}")).collect();
     let mut items: Vec<Scored<'_>> = names.iter().map(|n| candidate(n, 6, false)).collect();
     items.extend(["据", "巨"].map(|ch| candidate(ch, 2, false)));
     arrange(
@@ -723,5 +725,5 @@ fn a_chosen_word_counts_toward_the_seventh_place() {
         |item| item.hit.text == "词1",
         |_| SplitProximity::Far,
     );
-    assert_eq!(items[7].hit.text, "据");
+    assert_eq!(items[EXACT_WHOLE_WORDS_BEFORE_SINGLE_CHARS].hit.text, "据");
 }

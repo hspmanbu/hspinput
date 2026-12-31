@@ -288,6 +288,12 @@ fn run(
             status.on_cat_timer();
             continue;
         }
+        if let Some(status) = status.as_ref()
+            && status.is_cat_vk(&msg)
+        {
+            status.on_cat_vk(msg.wParam.0 as u32);
+            continue;
+        }
         if msg.message == WM_WAKE {
             // 一次唤醒排空整个队列，保住 Hide→Show 的先后。
             while let Ok(command) = commands.try_recv() {
@@ -312,8 +318,12 @@ fn apply(
     match command {
         UiCommand::Show(payload) => {
             let (frame, mode, rect, key_hint) = *payload;
+            let win_rect = to_win_rect(rect);
+            if let Some(panel) = panel {
+                panel.remember_caret(win_rect);
+            }
             window.set_content(&frame, mode, key_hint);
-            window.show(to_win_rect(rect));
+            window.show(win_rect);
         }
         UiCommand::Hide => window.hide(),
         UiCommand::Menu(menu) => window.show_menu(menu),

@@ -203,7 +203,7 @@ pub(in crate::layout) fn build_bottom_row_with(
         base_space_weight + 1.0
     };
     row.push(KeySpec::simple(
-        "青简",
+        "H输入",
         None,
         space_weight,
         KeyStyle::Normal,

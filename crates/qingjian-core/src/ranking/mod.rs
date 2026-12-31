@@ -34,7 +34,7 @@ pub use split_proximity::SplitProximity;
 /// 这个加分只负责「同音词里偏向用户常选的那个」，所以既取对数又封顶（最多约 1.5 分，e^1.5 ≈ 4.5 倍），
 /// 让上下文（bigram）仍能压过它；不封顶时选过 173 次的 的 会带着 5 分加分把任何含 的 的拆分路径抬到整词之上
 /// （`haode` 出 号的 而不是 好的）。用户用得多的词另有个人 bigram 里的一元项撑腰，不靠这里。
-pub const WEIGHT_BONUS: f64 = 0.5;
+pub const WEIGHT_BONUS: f64 = 0.6;
 
 /// 加分里计入的选择次数上限。
 pub const WEIGHT_CAP: u32 = 20;
@@ -49,11 +49,11 @@ pub const COMPLETIONS_BEFORE_PREFIXES: usize = 3;
 /// 首音节单字之前最多几个词（整词、猜测、前缀词合计，主词库的优先）：其余的都排到单字后面。
 /// 候选按句子、词、单字分段，词不多占位置：`ceshi` 给 测试 侧石 侧视 几个就是 测 侧 册，词库里没有想要的词时
 /// 第一二页就能逐字选（#769、#812）；长句的前缀词绝大多数凑不成话（`niyouhualema` 的 你邮、泥涌、尼永）。
-pub const WORDS_BEFORE_SINGLE_CHARS: usize = 6;
+pub const WORDS_BEFORE_SINGLE_CHARS: usize = 7;
 
 /// 单字之前已经有 [`WORDS_BEFORE_SINGLE_CHARS`] 个词时，完整同音词（主词库里读音正好、没有纠错或模糊音的整词）还能排到这么多个：
-/// 用户打全了读音，想要的多半就在这几个里（`jushou` 的 句首 是第 7 个）；再多就把第一个单字挤到第一页末尾了。
-pub const EXACT_WHOLE_WORDS_BEFORE_SINGLE_CHARS: usize = 7;
+/// 用户打全了读音，想要的多半就在这几个里（第 8 位仍保留在首页，紧接着第 9 位留给首音节单字）。
+pub const EXACT_WHOLE_WORDS_BEFORE_SINGLE_CHARS: usize = 8;
 
 /// 多音节输入时首音节的单字单独留这么多个（不和词一起预选）：简拼 `ss` 读得出几万个两字词，
 /// 合在一起按覆盖字母数预选会把单字全砍掉；几页够逐字选了。

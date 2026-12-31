@@ -34,8 +34,8 @@ impl MobileKeyboard {
                 fb.needs_render = true;
             }
 
-            // 0) 符号/表情面板分类页签栏横/竖拖动
-            if let Some(drag_idx) = drag.toolbar_drag_idx {
+            // 0) 定制工具栏实时拖动排序：跨过目标格中心即刻动态重排让位并给轻震动反馈
+            if let Some(mut drag_idx) = drag.toolbar_drag_idx {
                 if !drag.toolbar_reordering && dx.hypot(dy) >= slop {
                     drag.toolbar_reordering = true;
                     drag.dragged = true;
@@ -51,15 +51,27 @@ impl MobileKeyboard {
                     let drop =
                         toolbar_drop_index_at(&self.layout, placed_len, scroll_y, event.x, event.y);
                     if let ActivePanel::Toolbar {
+                        placed,
                         dragging_idx,
                         drag_pos,
                         drop_idx,
                         ..
                     } = &mut self.panel
                     {
+                        if let Some(target) = drop
+                            && drag_idx < placed.len()
+                            && target < placed.len()
+                            && target != drag_idx
+                        {
+                            let item = placed.remove(drag_idx);
+                            placed.insert(target, item);
+                            drag_idx = target;
+                            drag.toolbar_drag_idx = Some(target);
+                            fb.haptic = true;
+                        }
                         *dragging_idx = Some(drag_idx);
                         *drag_pos = (event.x, event.y);
-                        *drop_idx = drop;
+                        *drop_idx = Some(drag_idx);
                         fb.needs_render = true;
                     }
                     self.panel_drag = Some(drag);

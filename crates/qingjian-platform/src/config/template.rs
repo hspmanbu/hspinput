@@ -195,11 +195,11 @@ english_min_position = 1
 # 英文候选旁显示音标（cargo /ˈkɑrɡoʊ/）；只对英文候选生效，中文候选不受影响。没有音标的词不显示、也不出错
 show_english_pronunciation = false
 # 候选后面一次最多配几个 emoji（kaixin → 开心 😄），0–3；0 时候选里只有字词
-emoji = 3
+emoji = 1
 # 候选后面一次最多配几个颜文字（ku → 哭 (T_T)），0–3
-kaomoji = 1
+kaomoji = 0
 # 候选后面一次最多配几个符号（yuedengyu → 约等于 ≈，alpha → α），0–3
-symbols = 1
+symbols = 0
 # 中西文之间自动补空格：汉字与半角字母 / 数字相邻时补一个空格，「用Go写了30行」上屏成「用 Go 写了 30 行」。缺省关；只有 macOS 用
 auto_space = false
 # 中文模式下按住 Shift 敲的字母：passthrough 拼音原样上屏、字母交给应用（缺省，与以前一致）/ compose 收进组句
@@ -456,10 +456,12 @@ check = false
 channel = "stable"
 
 [voice]
-# 桌面端离线语音识别（SenseVoiceSmall int8 + Silero VAD）
+# 桌面端离线语音识别（支持多套模型组合切换）
 enabled = true
-# 自建或镜像模型仓库根地址（需提供 model.int8.onnx、tokens.txt、silero_vad.onnx，可选 manifest.json）
+# 自建或镜像模型仓库根地址（优先读取 catalog.json 多模型清单，兼容 manifest.json）
 model_repo = ""
+# 当前使用的离线语音模型组合 ID（sensevoice-vad / zipformer-zh-2025-punct / zipformer-bilingual-punct / paraformer-bilingual-punct）
+model_preset = "sensevoice-vad"
 
 [webdav]
 # 双端加密 WebDAV 同步（密码与独立同步密码只存本机安全存储，不写入本文件）

@@ -532,39 +532,61 @@ fn draw_paw(
     }
 }
 
-/// 按键对应迷你键盘上的目标坐标 `(px, py)` 与 `(row, col)`。
-pub(super) fn key_target(ch: char) -> (bool, (u8, u8), (f32, f32)) {
-    let c = ch.to_ascii_uppercase();
-    if c == ' ' {
-        return (false, (2, 2), (90.0, 86.0));
+/// 按键标签对应迷你键盘上的目标坐标 `(px, py)` 与 `(row, col)`；`alt_left` 用于空格等居中键交替左右爪。
+pub(super) fn key_target(label: &str, alt_left: bool) -> (bool, (u8, u8), (f32, f32)) {
+    if label == "␣" || label == " " {
+        let x = if alt_left { 82.0 } else { 98.0 };
+        return (alt_left, (2, 2), (x, 86.0));
     }
+    match label {
+        "ESC" | "⇥" | "CAP" | "⇧" | "CTR" | "ALT" | "WIN" | "`" => {
+            return (true, (1, 0), (47.5, 78.8));
+        }
+        "⏎" | "⌫" | "DEL" | "INS" | "HOM" | "END" | "PGU" | "PGD" | "↑" | "↓" | "←" | "→" => {
+            return (false, (1, 8), (130.7, 78.8));
+        }
+        ";" | "'" | "[" | "]" | "\\" | "-" | "=" | "+" | "*" => {
+            return (false, (0, 9), (136.4, 71.5));
+        }
+        _ => {}
+    }
+    let ch = label.chars().next().unwrap_or('A').to_ascii_uppercase();
     let row0 = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'];
-    if let Some(idx) = row0.iter().position(|&k| k == c) {
+    if let Some(idx) = row0.iter().position(|&k| k == ch) {
         let is_left = idx < 5;
         let x = 34.0 + 4.5 + idx as f32 * 10.4 + 4.3;
         return (is_left, (0, idx as u8), (x, 71.5));
     }
     let row1 = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'];
-    if let Some(idx) = row1.iter().position(|&k| k == c) {
+    if let Some(idx) = row1.iter().position(|&k| k == ch) {
         let is_left = idx < 5;
         let x = 34.0 + 9.2 + idx as f32 * 10.4 + 4.3;
         return (is_left, (1, idx as u8), (x, 78.8));
     }
     let row2_left = ['Z', 'X', 'C', 'V', 'B'];
-    if let Some(idx) = row2_left.iter().position(|&k| k == c) {
+    if let Some(idx) = row2_left.iter().position(|&k| k == ch) {
         let col = if idx < 2 { 0 } else { 1 };
         let x = if col == 0 { 46.2 } else { 59.8 };
         return (true, (2, col), (x, 85.8));
     }
     let row2_right = ['N', 'M', ',', '.', '/'];
-    if let Some(idx) = row2_right.iter().position(|&k| k == c) {
+    if let Some(idx) = row2_right.iter().position(|&k| k == ch) {
         let col = if idx < 2 { 3 } else { 4 };
         let x = if col == 3 { 120.2 } else { 133.8 };
         return (false, (2, col), (x, 85.8));
     }
-    // 数字与其它按键按 ASCII 奇偶分摊左右键盘区
-    let is_left = (c as u32).is_multiple_of(2);
-    if is_left {
+    let digits_left = ['1', '2', '3', '4', '5'];
+    if let Some(idx) = digits_left.iter().position(|&k| k == ch) {
+        let x = 34.0 + 4.5 + idx as f32 * 10.4 + 4.3;
+        return (true, (0, idx as u8), (x, 71.5));
+    }
+    let digits_right = ['6', '7', '8', '9', '0'];
+    if let Some(idx) = digits_right.iter().position(|&k| k == ch) {
+        let col = (idx + 5) as u8;
+        let x = 34.0 + 4.5 + col as f32 * 10.4 + 4.3;
+        return (false, (0, col), (x, 71.5));
+    }
+    if alt_left {
         (true, (0, 2), (63.6, 71.5))
     } else {
         (false, (0, 7), (115.6, 71.5))

@@ -8,17 +8,19 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos,
-    HC_ACTION, HHOOK, HTCLIENT, HTTRANSPARENT, IDC_ARROW, LoadCursorW, MA_NOACTIVATE,
-    MSLLHOOKSTRUCT, PostMessageW, SW_HIDE, SW_SHOWNA, SetWindowsHookExW, ShowWindow,
-    UnhookWindowsHookEx, WH_MOUSE_LL, WHEEL_DELTA, WM_APP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_NCHITTEST, WM_RBUTTONDOWN, WM_XBUTTONDOWN, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    CS_DBLCLKS, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, GUITHREADINFO,
+    GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, HC_ACTION,
+    HHOOK, HTCLIENT, HTTRANSPARENT, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT,
+    PostMessageW, SW_HIDE, SW_SHOWNA, SetWindowsHookExW, ShowWindow, UnhookWindowsHookEx,
+    WH_MOUSE_LL, WHEEL_DELTA, WM_APP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCHITTEST,
+    WM_RBUTTONDOWN, WM_XBUTTONDOWN, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, Result, w};
@@ -98,6 +100,9 @@ pub(super) struct PanelWindow {
 
     /// 面板显示期间挂的 `WH_MOUSE_LL`（点在面板外自动收回，点击照常传给下层窗口）。
     hook: RefCell<Option<HHOOK>>,
+
+    /// 最近一次候选窗收到的 TSF 光标矩形及所属前台窗口句柄，供未组句点「符」时贴靠光标。
+    last_caret: Cell<Option<(isize, RECT)>>,
 }
 
 impl PanelWindow {
@@ -144,15 +149,31 @@ impl PanelWindow {
             shared,
             visible: Cell::new(false),
             hook: RefCell::new(None),
+            last_caret: Cell::new(None),
         })
     }
 
-    /// 画一帧并显示。`anchor` 是光标矩形；没有时第一次摆在鼠标旁，之后留在原处。
+    /// 记录最近一次已知的 TSF 光标矩形（按前台窗口绑定，便于非 Win32 原生控件应用也能准确贴靠光标）。
+    pub(super) fn remember_caret(&self, rect: RECT) {
+        let fg = unsafe { GetForegroundWindow() };
+        if !fg.is_invalid() {
+            self.last_caret.set(Some((fg.0 as isize, rect)));
+        }
+    }
+
+    /// 画一帧并显示。`anchor` 是光标矩形；没有时优先读取前台实时输入光标，其次用同窗最近 TSF 光标，最后兜底鼠标位置。
     pub(super) fn show(&self, frame: PanelFrame, anchor: Option<RECT>) {
+        if let Some(rect) = anchor {
+            self.remember_caret(rect);
+        }
         let anchor = match anchor {
             Some(rect) => Some(rect),
             None if self.visible.get() => None,
-            None => Some(cursor_rect()),
+            None => Some(
+                foreground_caret_rect()
+                    .or_else(|| self.cached_caret_for_foreground())
+                    .unwrap_or_else(cursor_rect),
+            ),
         };
         let point = match anchor {
             Some(rect) => POINT {
@@ -260,6 +281,12 @@ impl PanelWindow {
         }
     }
 
+    fn cached_caret_for_foreground(&self) -> Option<RECT> {
+        let (saved_fg, rect) = self.last_caret.get()?;
+        let fg = unsafe { GetForegroundWindow() };
+        (!fg.is_invalid() && fg.0 as isize == saved_fg).then_some(rect)
+    }
+
     /// 候选窗用的主题（浅色那一份）；系统绘制时是青简绿。
     fn theme(&self) -> Theme {
         self.painter
@@ -312,6 +339,47 @@ fn new_renderer(theme: &Theme) -> Option<Renderer> {
             None
         }
     }
+}
+
+/// 查询前台焦点窗口的 Win32 实时输入光标矩形（屏幕坐标）。
+fn foreground_caret_rect() -> Option<RECT> {
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.is_invalid() {
+        return None;
+    }
+    let tid = unsafe { GetWindowThreadProcessId(fg, None) };
+    if tid == 0 {
+        return None;
+    }
+    let mut info = GUITHREADINFO {
+        cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    if unsafe { GetGUIThreadInfo(tid, &mut info) }.is_err() || info.hwndCaret.is_invalid() {
+        return None;
+    }
+    let r = info.rcCaret;
+    if r.left == 0 && r.top == 0 && r.right == 0 && r.bottom == 0 {
+        return None;
+    }
+    let mut tl = POINT { x: r.left, y: r.top };
+    let mut br = POINT {
+        x: r.right,
+        y: r.bottom,
+    };
+    if !unsafe { ClientToScreen(info.hwndCaret, &mut tl) }.as_bool()
+        || !unsafe { ClientToScreen(info.hwndCaret, &mut br) }.as_bool()
+    {
+        return None;
+    }
+    let w = (br.x - tl.x).max(2);
+    let h = (br.y - tl.y).max(18);
+    Some(RECT {
+        left: tl.x,
+        top: tl.y,
+        right: tl.x + w,
+        bottom: tl.y + h,
+    })
 }
 
 /// 鼠标所在处当一行光标，面板摆在它下方。

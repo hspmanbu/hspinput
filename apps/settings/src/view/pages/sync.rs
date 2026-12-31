@@ -46,27 +46,41 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         clip.sync_neon,
         !on || !clip.sync_enabled,
     )?;
+    let auto_device_name = if !page.settings.clip_sync.device_name.trim().is_empty() {
+        page.settings.clip_sync.device_name.trim().to_owned()
+    } else {
+        std::env::var("COMPUTERNAME")
+            .or_else(|_| std::env::var("HOSTNAME"))
+            .ok()
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "H输入桌面端".to_owned())
+    };
     let device_name_input = page
         .settings
         .fields
         .get(&FieldId::SyncDeviceName)
         .map(|edit| {
-            TextField::new(edit).width(180.0).build(
-                ui,
-                theme,
-                ("field", FieldId::SyncDeviceName),
-                |e| Message::Edit(FieldId::SyncDeviceName, e),
-                Some(Message::Commit(FieldId::SyncDeviceName)),
-                Some(Message::Cancel(FieldId::SyncDeviceName)),
-            )
+            TextField::new(edit)
+                .placeholder(&auto_device_name)
+                .width(180.0)
+                .build(
+                    ui,
+                    theme,
+                    ("field", FieldId::SyncDeviceName),
+                    |e| Message::Edit(FieldId::SyncDeviceName, e),
+                    Some(Message::Commit(FieldId::SyncDeviceName)),
+                    Some(Message::Cancel(FieldId::SyncDeviceName)),
+                )
         });
     let mut lan_rows = vec![lan_row, neon_row];
     if let Some(Ok(input)) = device_name_input {
-        lan_rows.push(
-            SettingRow::new(tr("sync.device_name"))
-                .control(input)
-                .build(ui, theme)?,
-        );
+        let detail = format!("留空自动生成：{auto_device_name}");
+        let mut row = SettingRow::new(tr("sync.device_name")).control(input);
+        if clip.device_name.trim().is_empty() {
+            row = row.detail(&detail);
+        }
+        lan_rows.push(row.build(ui, theme)?);
     }
     out.push(group(ui, theme, &lan_rows)?);
 

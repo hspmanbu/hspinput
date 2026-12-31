@@ -497,21 +497,14 @@ impl MobileKeyboard {
             // 可连发键已在 Down 触发，长按预览已在 on_tick 触发，抬手均不再重复触发
         } else if was_reordering {
             if let ActivePanel::Toolbar {
-                placed,
                 dragging_idx,
                 drop_idx,
                 ..
             } = &mut self.panel
             {
-                if let (Some(from), Some(to)) = (dragging_idx.take(), drop_idx.take())
-                    && from < placed.len()
-                    && to < placed.len()
-                    && from != to
-                {
-                    let item = placed.remove(from);
-                    placed.insert(to, item);
-                    fb.haptic = true;
-                }
+                // 拖动过程中已实时换位，抬手只需结束浮层状态并同步刷新工具栏预览
+                dragging_idx.take();
+                drop_idx.take();
                 self.refresh_panel_data();
             }
             fb.needs_render = true;

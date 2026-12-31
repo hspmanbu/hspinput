@@ -52,6 +52,23 @@ impl SyncLink {
     }
 
     /// 配置说开就开，说关就关。名字或条数上限变了要重开。
+    /// 按配置或本机身份密钥推导默认设备名（即使尚未启用局域网同步也可展示）。
+    pub fn effective_name(&self, settings: &ClipSettings) -> String {
+        let configured = settings.device_name.trim();
+        if !configured.is_empty() {
+            return configured.to_owned();
+        }
+        if !self.name.is_empty() {
+            return self.name.clone();
+        }
+        let directory = self.directory();
+        let chinese = settings.locale().starts_with("zh") || settings.locale().is_empty();
+        if let Ok(identity) = Identity::load_or_create(&directory.join("identity.key")) {
+            return default_device_name(&identity.public, chinese);
+        }
+        String::new()
+    }
+
     pub fn apply(&mut self, settings: &ClipSettings) {
         self.service = None;
         if !settings.sync_enabled {

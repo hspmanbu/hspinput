@@ -562,54 +562,11 @@ impl App for Settings {
                     Err(err) => self.notice = Some(("webdav", err)),
                 }
             }
-            Message::DownloadVoiceModel => {
-                let repo = self
-                    .fields
-                    .get(&crate::message::FieldId::VoiceModelRepo)
-                    .map(|f| f.text().trim().to_owned())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| self.config.voice.model_repo.clone());
-                if repo != self.config.voice.model_repo && !repo.is_empty() {
-                    self.write("voice", "model_repo", repo.clone());
-                }
-                let typed_token = self
-                    .fields
-                    .get(&crate::message::FieldId::VoiceToken)
-                    .map(|f| f.text().trim().to_owned())
-                    .filter(|s| !s.is_empty());
-                if let Some(t) = &typed_token {
-                    let _ = crate::jobs::webdav_sync::write_env_secret(
-                        &self.path,
-                        crate::jobs::voice_download::ENV_VOICE_TOKEN,
-                        t,
-                    );
-                }
-                let token = typed_token.or_else(|| {
-                    let saved = crate::jobs::webdav_sync::read_env_secret(
-                        &self.path,
-                        crate::jobs::voice_download::ENV_VOICE_TOKEN,
-                    );
-                    (!saved.is_empty()).then_some(saved)
-                });
-                match self.voice_job.start(repo, token, self.waker.clone()) {
-                    Ok(()) => self.notice = Some(("voice", "开始拉取模型清单与文件…".to_owned())),
-                    Err(err) => self.notice = Some(("voice", err)),
-                }
-            }
-            Message::DeleteVoiceModel => {
-                if let Some(dir) = crate::jobs::voice_download::model_dir() {
-                    match qingjian_download::voice::remove_models(&dir) {
-                        Ok(()) => self.notice = Some(("voice", "已删除离线语音模型".to_owned())),
-                        Err(err) => self.notice = Some(("voice", err)),
-                    }
-                }
-            }
-            Message::OpenVoiceModelDir => {
-                if let Some(dir) = crate::jobs::voice_download::model_dir() {
-                    let _ = std::fs::create_dir_all(&dir);
-                    let _ = action::open(&dir.to_string_lossy());
-                }
-            }
+            Message::RefreshVoiceCatalog => self.refresh_voice_catalog(),
+            Message::SelectVoicePreset(id) => self.select_voice_preset(id),
+            Message::DownloadVoicePreset(id) => self.download_voice_preset(id),
+            Message::DeleteVoicePreset(id) => self.delete_voice_preset(id),
+            Message::OpenVoiceModelDir => self.open_voice_model_dir(),
             Message::OpenDoc(url) => {
                 if let Err(error) = action::open(&url) {
                     tracing::warn!(%error, url, "打开文档失败");

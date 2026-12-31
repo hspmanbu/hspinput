@@ -117,7 +117,7 @@ pub(in crate::layout) fn build_numeric(
         cell_w
     };
     row3.push(KeySpec::simple(
-        "青简",
+        "H输入",
         None,
         space_w,
         KeyStyle::Normal,

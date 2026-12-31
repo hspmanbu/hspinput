@@ -5,17 +5,18 @@ import app.qingjian.inputmethod.R
 import app.qingjian.inputmethod.core.Native
 import app.qingjian.inputmethod.settings.widget.Notice
 import app.qingjian.inputmethod.voice.OfflineVoiceModel
+import app.qingjian.inputmethod.voice.SherpaRecognizer
 import app.qingjian.inputmethod.voice.VoiceConfig
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
-/** 语音识别二级页：识别服务、计费方式、API Key（Keystore 加密存），测试连接与清除密钥。与键盘设置里的「云端大模型」分开存。 */
+/** 语音识别二级页：支持离线多模型组合选择/下载/切换与火山引擎云端识别。 */
 class VoiceSettingsActivity : PageActivity() {
     override val title = R.string.page_voice
 
-    /** 上次「测试连接」的结果；测试中是「测试中…」。 */
-    /** 测试连接还在等结果；这时按钮显示「测试中…」、不响应。 */
     private var testing = false
+    private var downloadStatus: String? = null
+    private var lastDownloadError: String? = null
 
     override fun content(): List<View> {
         val config = VoiceConfig.load(this)
@@ -50,16 +51,21 @@ class VoiceSettingsActivity : PageActivity() {
         )
     }
 
-    private var downloadStatus: String? = null
-    private var lastDownloadError: String? = null
-
     private fun offlineRows(config: VoiceConfig): List<View> {
-        val installed = OfflineVoiceModel.isInstalled(this)
-        val status = downloadStatus ?: lastDownloadError ?: if (installed) {
-            "已下载（${OfflineVoiceModel.installedSizeText(this)}）· 空闲 60 秒自动释放内存"
-        } else {
-            "未下载（约 230 MB）"
+        val presets = OfflineVoiceModel.loadCatalog(this)
+        val selectedIdx = presets.indexOfFirst { it.id == config.modelPreset }.coerceAtLeast(0)
+        val selected = presets[selectedIdx]
+        val installed = OfflineVoiceModel.isPresetInstalled(this, selected)
+        val optionLabels = presets.map { p ->
+            val mark = if (OfflineVoiceModel.isPresetInstalled(this, p)) "已下载" else "未下载"
+            "${p.name}（$mark · ${OfflineVoiceModel.presetSizeText(this, p)}）"
         }
+        val status = downloadStatus ?: lastDownloadError ?: buildString {
+            append(if (installed) "已下载（${OfflineVoiceModel.presetSizeText(this@VoiceSettingsActivity, selected)}）" else "未下载（约 ${OfflineVoiceModel.presetSizeText(this@VoiceSettingsActivity, selected)}）")
+            if (selected.tag.isNotEmpty()) append(" · ${selected.tag}")
+            if (selected.description.isNotEmpty()) append("\n${selected.description}")
+        }
+        val busy = OfflineVoiceModel.busy
         return listOf(
             ui.input(R.string.voice_model_repo, config.modelRepoUrl, config.modelRepoUrl, secret = false) {
                 if (it.isNotEmpty()) VoiceConfig.set(this, VoiceConfig.KEY_MODEL_REPO, it.trim())
@@ -81,37 +87,83 @@ class VoiceSettingsActivity : PageActivity() {
                     Notice.Kind.OK,
                 )
             },
-            ui.row("模型状态", status),
+            ui.picker(
+                R.string.voice_model_preset,
+                selected.name,
+                optionLabels,
+                selectedIdx,
+            ) { idx ->
+                val picked = presets[idx]
+                VoiceConfig.set(this, VoiceConfig.KEY_MODEL_PRESET, picked.id)
+                SherpaRecognizer.unloadModels()
+                lastDownloadError = null
+                rebuild()
+                val msg = if (OfflineVoiceModel.isPresetInstalled(this, picked)) {
+                    "已切换至：${picked.name}"
+                } else {
+                    "已选中「${picked.name}」，点击下方下载后即可使用"
+                }
+                Notice.show(this, ui, msg, Notice.Kind.OK)
+            },
+            ui.row("组合详情", status),
             ui.pills(
                 listOfNotNull(
-                    if (OfflineVoiceModel.downloading) "下载中…" else if (installed) "更新 / 校验模型" else "下载模型",
-                    "删除模型".takeIf { installed },
+                    if (busy) "处理中…" else if (installed) "校验 / 更新" else "下载此组合",
+                    "刷新列表",
+                    "删除此组合".takeIf { installed },
                 ),
-                listOf(!OfflineVoiceModel.downloading, true),
+                listOfNotNull(
+                    !busy,
+                    !busy,
+                    (!busy).takeIf { installed },
+                ),
             ) { idx ->
-                if (idx == 0) {
-                    lastDownloadError = null
-                    downloadStatus = "准备下载…"
-                    rebuild()
-                    OfflineVoiceModel.download(
-                        this,
-                        config.modelRepoUrl,
-                        token = config.modelToken,
-                        onProgress = { msg -> runOnUiThread { downloadStatus = msg; rebuild() } },
-                        onDone = { ok, msg ->
+                when (idx) {
+                    0 -> {
+                        lastDownloadError = null
+                        downloadStatus = "准备下载「${selected.name}」…"
+                        rebuild()
+                        OfflineVoiceModel.downloadPreset(
+                            this,
+                            config.modelRepoUrl,
+                            token = config.modelToken,
+                            presetId = selected.id,
+                            onProgress = { msg -> runOnUiThread { downloadStatus = msg; rebuild() } },
+                            onDone = { ok, msg ->
+                                runOnUiThread {
+                                    downloadStatus = null
+                                    lastDownloadError = if (ok) null else msg
+                                    if (ok) SherpaRecognizer.unloadModels()
+                                    rebuild()
+                                    Notice.show(this, ui, msg, if (ok) Notice.Kind.OK else Notice.Kind.FAIL)
+                                }
+                            },
+                        )
+                    }
+                    1 -> {
+                        lastDownloadError = null
+                        downloadStatus = "正在从仓库刷新可选模型组合…"
+                        rebuild()
+                        OfflineVoiceModel.refreshCatalog(
+                            this,
+                            config.modelRepoUrl,
+                            token = config.modelToken,
+                        ) { ok, msg, _ ->
                             runOnUiThread {
                                 downloadStatus = null
                                 lastDownloadError = if (ok) null else msg
                                 rebuild()
                                 Notice.show(this, ui, msg, if (ok) Notice.Kind.OK else Notice.Kind.FAIL)
                             }
-                        },
-                    )
-                } else {
-                    OfflineVoiceModel.delete(this)
-                    lastDownloadError = null
-                    rebuild()
-                    Notice.show(this, ui, "已删除离线语音模型", Notice.Kind.OK)
+                        }
+                    }
+                    else -> {
+                        OfflineVoiceModel.deletePreset(this, selected)
+                        SherpaRecognizer.unloadModels()
+                        lastDownloadError = null
+                        rebuild()
+                        Notice.show(this, ui, "已删除「${selected.name}」", Notice.Kind.OK)
+                    }
                 }
             },
         )
@@ -123,7 +175,7 @@ class VoiceSettingsActivity : PageActivity() {
             VoiceConfig.RESOURCE_CONCURRENT to getString(R.string.voice_resource_concurrent),
         )
         val resource = resources.indexOfFirst { it.first == config.resourceId }.coerceAtLeast(0)
-        val rows = mutableListOf<View>(
+        return listOf(
             ui.picker(R.string.voice_resource, resources[resource].second, resources.map { it.second }, resource) {
                 VoiceConfig.set(this, VoiceConfig.KEY_RESOURCE, resources[it].first)
                 rebuild()
@@ -134,10 +186,8 @@ class VoiceSettingsActivity : PageActivity() {
             },
             pills(config),
         )
-        return rows
     }
 
-    /** 测试连接，填过密钥时多一个清除密钥。 */
     private fun pills(config: VoiceConfig): View {
         val labels = listOfNotNull(
             getString(if (testing) R.string.cloud_testing else R.string.cloud_test),
@@ -154,7 +204,6 @@ class VoiceSettingsActivity : PageActivity() {
         }
     }
 
-    /** 测试连接要等网络（识别半秒静音），放后台线程；回来再重画这一页。 */
     private fun testConnection(config: VoiceConfig) {
         if (testing) return
         if (!config.ready) {

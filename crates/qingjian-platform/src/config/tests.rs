@@ -91,9 +91,9 @@ fn general_and_shortcut_sections_parse() {
     assert_eq!(config.general.preedit, PreeditMode::Window);
     assert_eq!(config.general.learning_language, "en");
     assert!(config.general.english_candidates);
-    assert_eq!(config.general.emoji, EmojiCount::new(3));
-    assert_eq!(config.general.kaomoji, EmojiCount::new(1));
-    assert_eq!(config.general.symbols, EmojiCount::new(1));
+    assert_eq!(config.general.emoji, EmojiCount::new(1));
+    assert_eq!(config.general.kaomoji, EmojiCount::new(0));
+    assert_eq!(config.general.symbols, EmojiCount::new(0));
     assert!(config.general.english_in_chinese);
     assert_eq!(
         config.general.english_max_in_chinese(),

@@ -58,8 +58,12 @@ unsafe extern "system" {
     fn waveInClose(hwi: *mut c_void) -> u32;
 }
 
-/// 在当前线程阻塞采集 16kHz 单声道归一化 `f32` PCM，直到 `running` 置 `false` 或满 60 秒。
-pub(super) fn record_until_stopped(running: Arc<AtomicBool>) -> Result<Vec<f32>, String> {
+/// 在当前线程持续采集 16kHz 单声道归一化 `f32` PCM，每凑齐一块音频即回调 `on_chunk` 实现流式送入，
+/// 直到 `running` 置 `false` 或满 60 秒。
+pub(super) fn record_streaming(
+    running: Arc<AtomicBool>,
+    mut on_chunk: impl FnMut(&[f32]),
+) -> Result<(), String> {
     let fmt = WaveFormatEx {
         format_tag: WAVE_FORMAT_PCM,
         channels: 1,
@@ -111,16 +115,22 @@ pub(super) fn record_until_stopped(running: Arc<AtomicBool>) -> Result<Vec<f32>,
     }
 
     let max_samples = SAMPLE_RATE as usize * 60;
-    let mut samples = Vec::with_capacity(SAMPLE_RATE as usize * 8);
-    while running.load(Ordering::Acquire) && samples.len() < max_samples {
+    let mut total_samples = 0usize;
+    let mut chunk_f32 = Vec::with_capacity(CHUNK_SAMPLES);
+    while running.load(Ordering::Acquire) && total_samples < max_samples {
         let mut any_ready = false;
         for (i, hdr) in headers.iter_mut().enumerate() {
             if (hdr.flags & WHDR_DONE) != 0 {
                 any_ready = true;
                 let recorded = (hdr.bytes_recorded as usize).min(bufs[i].len());
+                chunk_f32.clear();
                 for pair in bufs[i][..recorded].as_chunks::<2>().0 {
                     let s = i16::from_le_bytes(*pair);
-                    samples.push(f32::from(s) / 32768.0);
+                    chunk_f32.push(f32::from(s) / 32768.0);
+                }
+                if !chunk_f32.is_empty() {
+                    total_samples += chunk_f32.len();
+                    on_chunk(&chunk_f32);
                 }
                 hdr.bytes_recorded = 0;
                 unsafe {
@@ -138,9 +148,13 @@ pub(super) fn record_until_stopped(running: Arc<AtomicBool>) -> Result<Vec<f32>,
         for (i, hdr) in headers.iter_mut().enumerate() {
             if (hdr.flags & WHDR_DONE) != 0 && hdr.bytes_recorded > 0 {
                 let recorded = (hdr.bytes_recorded as usize).min(bufs[i].len());
+                chunk_f32.clear();
                 for pair in bufs[i][..recorded].as_chunks::<2>().0 {
                     let s = i16::from_le_bytes(*pair);
-                    samples.push(f32::from(s) / 32768.0);
+                    chunk_f32.push(f32::from(s) / 32768.0);
+                }
+                if !chunk_f32.is_empty() {
+                    on_chunk(&chunk_f32);
                 }
             }
             let _ = waveInUnprepareHeader(handle, hdr, hdr_size);
@@ -148,5 +162,5 @@ pub(super) fn record_until_stopped(running: Arc<AtomicBool>) -> Result<Vec<f32>,
         let _ = waveInClose(handle);
     }
 
-    Ok(samples)
+    Ok(())
 }

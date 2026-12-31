@@ -2,48 +2,53 @@ package app.qingjian.inputmethod.voice
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.sqrt
 
 /**
- * 基于 `sherpa-onnx` 的离线伪流式语音识别器（`SenseVoiceSmall int8` + `Silero VAD`）。
- *
- * - 打开时懒加载模型，空闲 60 秒自动释放原生内存。
- * - 实时采集 16kHz PCM 单声道音频，按 512 采样窗口送入 Silero VAD：
- *   每当 VAD 切出一段完整语段，即立刻在后台用 SenseVoiceSmall 解码并回传 `onPartial` 实时预览；
- *   说话结束时 flush 尾段并合并输出带标点/ITN 的最终文本。
- * - 采用 Kotlin setter 反射桥接 `com.k2fsa.sherpa.onnx`（兼容无 AAR 的 CI 校验，打包 AAR 后自动启用完整原生识别）。
+ * 基于 `sherpa-onnx` 的多模型离线语音识别器（支持自动切换预设、空闲 60 秒自动释放内存）：
+ * 1. **改良伪流式（`sensevoice_vad`）**：Silero VAD 0.22s 快速断句 + 说话期间每 0.65s 滑动窗口增量预览 `onPartial`，不再干等长句结束；
+ * 2. **真流式 + 自动标点（`online_transducer` / `online_paraformer`）**：`OnlineRecognizer` 毫秒级逐字 `onPartial`，
+ *    遇短停顿（0.8s）或结束时调用 `OfflinePunctuation`（CT-Transformer）自动补齐标点。
  */
 class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
     override val available: Boolean
-        get() = OfflineVoiceModel.isInstalled(context) && runtimePresent()
+        get() = OfflineVoiceModel.activeInstalledPreset(context) != null && runtimePresent()
 
     override val needsMicrophone = true
 
     private val main = Handler(Looper.getMainLooper())
     private val recording = AtomicBoolean(false)
+    private val previewBusy = AtomicBoolean(false)
     private var audioThread: Thread? = null
     private var listener: VoiceRecognizer.Listener? = null
+    private var activePreset: OfflineVoiceModel.ModelPreset? = null
+
     private val committedSegments = ArrayList<String>()
     private val fallbackPcm = ArrayList<Float>()
     private val vadQueue = ArrayList<Float>()
+    private val liveSpeechPcm = ArrayList<Float>()
+    private var lastPreviewSamples = 0
     private var vadUsed = false
+    private var onlineStream: Any? = null
+    private var lastOnlinePartial = ""
 
     private val unloadTask = Runnable { unloadModels() }
 
     @SuppressLint("MissingPermission")
     override fun start(listener: VoiceRecognizer.Listener) {
-        if (!available) {
+        val preset = OfflineVoiceModel.activeInstalledPreset(context)
+        if (preset == null || !runtimePresent()) {
             listener.onError(
-                if (!OfflineVoiceModel.isInstalled(context)) {
-                    "离线语音模型未下载，请在设置 → 语音识别中下载"
+                if (preset == null) {
+                    "离线语音模型未下载，请在设置 → 语音识别中选择并下载模型组合"
                 } else {
                     "当前安装包未内置 sherpa-onnx 运行库"
                 },
@@ -52,20 +57,47 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
         }
         main.removeCallbacks(unloadTask)
         this.listener = listener
+        this.activePreset = preset
         recording.set(true)
+        previewBusy.set(false)
         synchronized(this) {
             committedSegments.clear()
             fallbackPcm.clear()
             vadQueue.clear()
+            liveSpeechPcm.clear()
+            lastPreviewSamples = 0
             vadUsed = false
+            onlineStream = null
+            lastOnlinePartial = ""
         }
 
         audioThread = thread(name = "hspinput-sherpa-rec", isDaemon = true) {
-            val vad = runCatching { ensureVad(context) }.getOrNull()
-            if (vad != null) {
-                runCatching { vad.javaClass.getMethod("reset").invoke(vad) }
-                synchronized(this@SherpaRecognizer) { vadUsed = true }
+            val isOnline = preset.kind != OfflineVoiceModel.KIND_SENSEVOICE_VAD
+            val vad = if (!isOnline) {
+                runCatching { ensureSenseVoiceVad(context, preset) }.getOrNull()?.also { v ->
+                    runCatching { v.javaClass.getMethod("reset").invoke(v) }
+                    synchronized(this@SherpaRecognizer) { vadUsed = true }
+                }
+            } else {
+                null
             }
+            val onRec = if (isOnline) {
+                runCatching { ensureOnlineRecognizer(context, preset) }
+                    .onFailure { main.post { listener.onError("加载流式模型失败：${it.message}") } }
+                    .getOrNull() ?: return@thread
+            } else {
+                null
+            }
+            val onStream = if (onRec != null) {
+                runCatching {
+                    onRec.javaClass.getMethod("createStream", String::class.java).invoke(onRec, "")
+                }.getOrNull()?.also { st ->
+                    synchronized(this@SherpaRecognizer) { onlineStream = st }
+                }
+            } else {
+                null
+            }
+
             val minBuf = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
@@ -99,8 +131,10 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
                     val level = (rms * 5f).coerceIn(0f, 1f)
                     main.post { this.listener?.onLevel(level) }
 
-                    if (vad != null) {
-                        feedVadAndDecodeReady(vad, floats)
+                    if (onRec != null && onStream != null) {
+                        feedOnlineChunk(preset, onRec, onStream, floats)
+                    } else if (vad != null) {
+                        feedVadAndPreview(preset, vad, floats)
                     } else {
                         synchronized(this@SherpaRecognizer) {
                             for (f in floats) fallbackPcm.add(f)
@@ -114,7 +148,52 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
         }
     }
 
-    private fun feedVadAndDecodeReady(vad: Any, floats: FloatArray) {
+    /** 真流式分块送入：逐字实时刷新 `onPartial`，遇端点立即加标点固化并重置流。 */
+    private fun feedOnlineChunk(
+        preset: OfflineVoiceModel.ModelPreset,
+        rec: Any,
+        stream: Any,
+        floats: FloatArray,
+    ) {
+        val streamCls = stream.javaClass
+        val recCls = rec.javaClass
+        streamCls.getMethod("acceptWaveform", FloatArray::class.java, Int::class.javaPrimitiveType)
+            .invoke(stream, floats, SAMPLE_RATE)
+        val isReady = recCls.getMethod("isReady", streamCls)
+        val decode = recCls.getMethod("decode", streamCls)
+        while (isReady.invoke(rec, stream) as Boolean) {
+            decode.invoke(rec, stream)
+        }
+        val res = recCls.getMethod("getResult", streamCls).invoke(rec, stream)
+        val liveText = (res.javaClass.getMethod("getText").invoke(res) as? String).orEmpty().trim()
+        val isEndpoint = recCls.getMethod("isEndpoint", streamCls).invoke(rec, stream) as Boolean
+
+        if (isEndpoint && liveText.isNotEmpty()) {
+            val punctuated = applyPunctuation(context, preset, liveText)
+            recCls.getMethod("reset", streamCls).invoke(rec, stream)
+            val full = synchronized(this) {
+                committedSegments.add(punctuated)
+                lastOnlinePartial = ""
+                committedSegments.joinToString("")
+            }
+            main.post { this.listener?.onPartial(full) }
+        } else if (liveText != lastOnlinePartial) {
+            val full = synchronized(this) {
+                lastOnlinePartial = liveText
+                committedSegments.joinToString("") + liveText
+            }
+            if (full.isNotEmpty()) {
+                main.post { this.listener?.onPartial(full) }
+            }
+        }
+    }
+
+    /** 改良伪流式：Silero VAD 0.22s 快速断句 + 说话中每 0.65s 异步快照预览当前句。 */
+    private fun feedVadAndPreview(
+        preset: OfflineVoiceModel.ModelPreset,
+        vad: Any,
+        floats: FloatArray,
+    ) {
         val windows = ArrayList<FloatArray>()
         synchronized(this) {
             for (f in floats) {
@@ -128,23 +207,77 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             }
         }
         val accept = vad.javaClass.getMethod("acceptWaveform", FloatArray::class.java)
+        val isSpeech = vad.javaClass.getMethod("isSpeechDetected")
         for (win in windows) {
             runCatching { accept.invoke(vad, win) }
+            val speaking = runCatching { isSpeech.invoke(vad) as Boolean }.getOrDefault(false)
+            if (speaking) {
+                synchronized(this) {
+                    for (f in win) liveSpeechPcm.add(f)
+                    if (liveSpeechPcm.size > MAX_PREVIEW_SAMPLES) {
+                        val drop = liveSpeechPcm.size - MAX_PREVIEW_SAMPLES
+                        liveSpeechPcm.subList(0, drop).clear()
+                    }
+                }
+            }
         }
-        drainVadSegments(vad, emitPartial = true)
+        val drained = drainVadSegments(preset, vad, emitPartial = true)
+        if (drained) {
+            synchronized(this) {
+                liveSpeechPcm.clear()
+                lastPreviewSamples = 0
+            }
+            return
+        }
+        // 未断句但持续说话：每累积 0.65s（10400 采样）异步快照预览，边说边出字
+        val snapshot: FloatArray? = synchronized(this) {
+            if (liveSpeechPcm.size - lastPreviewSamples >= PREVIEW_STEP_SAMPLES &&
+                liveSpeechPcm.size >= MIN_PREVIEW_SAMPLES &&
+                previewBusy.compareAndSet(false, true)
+            ) {
+                lastPreviewSamples = liveSpeechPcm.size
+                liveSpeechPcm.toFloatArray()
+            } else {
+                null
+            }
+        }
+        if (snapshot != null) {
+            thread(name = "hspinput-sherpa-preview", isDaemon = true) {
+                try {
+                    if (!recording.get()) return@thread
+                    val partial = runCatching { decodeSenseVoice(context, preset, snapshot).trim() }
+                        .getOrNull().orEmpty()
+                    if (partial.isNotEmpty() && recording.get()) {
+                        val full = synchronized(this@SherpaRecognizer) {
+                            committedSegments.joinToString("") + partial
+                        }
+                        main.post { this@SherpaRecognizer.listener?.onPartial(full) }
+                    }
+                } finally {
+                    previewBusy.set(false)
+                }
+            }
+        }
     }
 
-    private fun drainVadSegments(vad: Any, emitPartial: Boolean) {
+    private fun drainVadSegments(
+        preset: OfflineVoiceModel.ModelPreset,
+        vad: Any,
+        emitPartial: Boolean,
+    ): Boolean {
         val emptyMethod = vad.javaClass.getMethod("empty")
         val frontMethod = vad.javaClass.getMethod("front")
         val popMethod = vad.javaClass.getMethod("pop")
+        var any = false
         while (!(emptyMethod.invoke(vad) as Boolean)) {
             val seg = frontMethod.invoke(vad)
             popMethod.invoke(vad)
             val samples = seg.javaClass.getMethod("getSamples").invoke(seg) as? FloatArray ?: continue
             if (samples.size < SAMPLE_RATE / 10) continue
-            val piece = runCatching { decodeOffline(context, samples).trim() }.getOrNull().orEmpty()
+            val piece = runCatching { decodeSenseVoice(context, preset, samples).trim() }
+                .getOrNull().orEmpty()
             if (piece.isNotEmpty()) {
+                any = true
                 val preview = synchronized(this) {
                     committedSegments.add(piece)
                     committedSegments.joinToString("")
@@ -154,59 +287,28 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
                 }
             }
         }
+        return any
     }
 
     override fun finish() {
         val cb = listener ?: return
+        val preset = activePreset ?: return
         recording.set(false)
         val worker = audioThread
         audioThread = null
         thread(name = "hspinput-sherpa-decode", isDaemon = true) {
-            runCatching { worker?.join(1000) }
+            runCatching { worker?.join(1200) }
             val result = runCatching {
-                val usedVad = synchronized(this@SherpaRecognizer) { vadUsed }
-                if (usedVad) {
-                    val vad = ensureVad(context)
-                    val tail = synchronized(this@SherpaRecognizer) {
-                        if (vadQueue.isNotEmpty()) {
-                            FloatArray(VAD_WINDOW) { idx -> vadQueue.getOrElse(idx) { 0f } }
-                                .also { vadQueue.clear() }
-                        } else {
-                            null
-                        }
-                    }
-                    if (tail != null) {
-                        vad.javaClass.getMethod("acceptWaveform", FloatArray::class.java).invoke(vad, tail)
-                    }
-                    vad.javaClass.getMethod("flush").invoke(vad)
-                    drainVadSegments(vad, emitPartial = false)
-                    val joined = synchronized(this@SherpaRecognizer) {
-                        committedSegments.joinToString("").trim()
-                    }
-                    if (joined.isNotEmpty()) {
-                        joined
-                    } else {
-                        // VAD 未触发分段时，整段兜底解码，避免短句被吞
-                        val all = synchronized(this@SherpaRecognizer) {
-                            fallbackPcm.toFloatArray().also { fallbackPcm.clear() }
-                        }
-                        decodeOffline(context, all).trim()
-                    }
+                if (preset.kind != OfflineVoiceModel.KIND_SENSEVOICE_VAD) {
+                    finishOnline(preset)
                 } else {
-                    val all = synchronized(this@SherpaRecognizer) {
-                        fallbackPcm.toFloatArray().also { fallbackPcm.clear() }
-                    }
-                    decodeOffline(context, all).trim()
+                    finishSenseVoice(preset)
                 }
             }
             val text = result
                 .onFailure { main.post { cb.onError("离线识别失败：${it.message}") } }
                 .getOrNull() ?: return@thread
-            synchronized(this@SherpaRecognizer) {
-                committedSegments.clear()
-                fallbackPcm.clear()
-                vadQueue.clear()
-            }
+            clearSessionBuffers()
             main.post {
                 listener = null
                 cb.onFinal(text)
@@ -216,51 +318,140 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
         }
     }
 
+    private fun finishOnline(preset: OfflineVoiceModel.ModelPreset): String {
+        val stream = synchronized(this) { onlineStream.also { onlineStream = null } }
+        val rec = ensureOnlineRecognizer(context, preset)
+        if (stream != null) {
+            val streamCls = stream.javaClass
+            val recCls = rec.javaClass
+            try {
+                // 补 0.4s 尾静音冲刷流式上下文
+                streamCls
+                    .getMethod("acceptWaveform", FloatArray::class.java, Int::class.javaPrimitiveType)
+                    .invoke(stream, FloatArray(6400), SAMPLE_RATE)
+                streamCls.getMethod("inputFinished").invoke(stream)
+                val isReady = recCls.getMethod("isReady", streamCls)
+                val decode = recCls.getMethod("decode", streamCls)
+                while (isReady.invoke(rec, stream) as Boolean) {
+                    decode.invoke(rec, stream)
+                }
+                val res = recCls.getMethod("getResult", streamCls).invoke(rec, stream)
+                val tail = (res.javaClass.getMethod("getText").invoke(res) as? String).orEmpty().trim()
+                if (tail.isNotEmpty()) {
+                    val punctTail = applyPunctuation(context, preset, tail)
+                    synchronized(this) { committedSegments.add(punctTail) }
+                }
+            } finally {
+                runCatching { streamCls.getMethod("release").invoke(stream) }
+            }
+        }
+        return synchronized(this) { committedSegments.joinToString("").trim() }
+    }
+
+    private fun finishSenseVoice(preset: OfflineVoiceModel.ModelPreset): String {
+        val usedVad = synchronized(this) { vadUsed }
+        if (usedVad) {
+            val vad = ensureSenseVoiceVad(context, preset)
+            val tail = synchronized(this) {
+                if (vadQueue.isNotEmpty()) {
+                    FloatArray(VAD_WINDOW) { idx -> vadQueue.getOrElse(idx) { 0f } }
+                        .also { vadQueue.clear() }
+                } else {
+                    null
+                }
+            }
+            if (tail != null) {
+                vad.javaClass.getMethod("acceptWaveform", FloatArray::class.java).invoke(vad, tail)
+            }
+            vad.javaClass.getMethod("flush").invoke(vad)
+            drainVadSegments(preset, vad, emitPartial = false)
+            val joined = synchronized(this) { committedSegments.joinToString("").trim() }
+            if (joined.isNotEmpty()) return joined
+        }
+        val all = synchronized(this) { fallbackPcm.toFloatArray().also { fallbackPcm.clear() } }
+        return decodeSenseVoice(context, preset, all).trim()
+    }
+
     override fun cancel() {
         recording.set(false)
         listener = null
+        val stream = synchronized(this) { onlineStream.also { onlineStream = null } }
+        if (stream != null) {
+            runCatching { stream.javaClass.getMethod("release").invoke(stream) }
+        }
+        clearSessionBuffers()
+        main.removeCallbacks(unloadTask)
+        main.postDelayed(unloadTask, IDLE_UNLOAD_MS)
+    }
+
+    private fun clearSessionBuffers() {
         synchronized(this) {
             committedSegments.clear()
             fallbackPcm.clear()
             vadQueue.clear()
+            liveSpeechPcm.clear()
+            lastPreviewSamples = 0
+            lastOnlinePartial = ""
         }
-        main.removeCallbacks(unloadTask)
-        main.postDelayed(unloadTask, IDLE_UNLOAD_MS)
     }
 
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val VAD_WINDOW = 512
+        private const val PREVIEW_STEP_SAMPLES = 10_400 // 0.65 秒增量预览
+        private const val MIN_PREVIEW_SAMPLES = 8_000 // 至少 0.5 秒才触发预览
+        private const val MAX_PREVIEW_SAMPLES = 16_000 * 10
         private const val IDLE_UNLOAD_MS = 60_000L
 
         @Volatile
-        private var cachedRecognizer: Any? = null
+        private var loadedPresetId: String? = null
+
+        @Volatile
+        private var cachedOfflineRec: Any? = null
 
         @Volatile
         private var cachedVad: Any? = null
+
+        @Volatile
+        private var cachedOnlineRec: Any? = null
+
+        @Volatile
+        private var cachedPunct: Any? = null
 
         private fun runtimePresent(): Boolean =
             runCatching { Class.forName("com.k2fsa.sherpa.onnx.OfflineRecognizer") }.isSuccess
 
         @Synchronized
-        private fun unloadModels() {
-            cachedRecognizer?.let { rec ->
-                runCatching { rec.javaClass.getMethod("release").invoke(rec) }
-            }
-            cachedRecognizer = null
-            cachedVad?.let { vad ->
-                runCatching { vad.javaClass.getMethod("release").invoke(vad) }
-            }
+        fun unloadModels() {
+            cachedOfflineRec?.let { runCatching { it.javaClass.getMethod("release").invoke(it) } }
+            cachedOfflineRec = null
+            cachedVad?.let { runCatching { it.javaClass.getMethod("release").invoke(it) } }
             cachedVad = null
+            cachedOnlineRec?.let { runCatching { it.javaClass.getMethod("release").invoke(it) } }
+            cachedOnlineRec = null
+            cachedPunct?.let { runCatching { it.javaClass.getMethod("release").invoke(it) } }
+            cachedPunct = null
+            loadedPresetId = null
         }
 
-        /** 通过 Kotlin setter 反射创建 `OfflineRecognizer`（SenseVoiceSmall int8 + ITN）。 */
         @Synchronized
-        private fun ensureRecognizer(context: Context): Any {
-            cachedRecognizer?.let { return it }
-            val dir = OfflineVoiceModel.modelDir(context)
-            val modelPath = File(dir, OfflineVoiceModel.MODEL_FILE).absolutePath
-            val tokensPath = File(dir, OfflineVoiceModel.TOKENS_FILE).absolutePath
+        private fun switchPresetIfNeeded(presetId: String) {
+            if (loadedPresetId != null && loadedPresetId != presetId) {
+                unloadModels()
+            }
+            loadedPresetId = presetId
+        }
+
+        @Synchronized
+        private fun ensureSenseVoiceRecognizer(
+            context: Context,
+            preset: OfflineVoiceModel.ModelPreset,
+        ): Any {
+            switchPresetIfNeeded(preset.id)
+            cachedOfflineRec?.let { return it }
+            val root = OfflineVoiceModel.modelsRoot(context)
+            val modelPath = preset.fileForRole(root, "model")?.absolutePath ?: error("缺少模型文件")
+            val tokensPath = preset.fileForRole(root, "tokens")?.absolutePath ?: error("缺少 tokens.txt")
 
             val senseCfgCls = Class.forName("com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig")
             val senseCfg = senseCfgCls.getDeclaredConstructor().newInstance()
@@ -282,20 +473,21 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             recCfgCls.getMethod("setModelConfig", modelCfgCls).invoke(recCfg, modelCfg)
 
             val recCls = Class.forName("com.k2fsa.sherpa.onnx.OfflineRecognizer")
-            val rec = recCls.getDeclaredConstructor(
-                android.content.res.AssetManager::class.java,
-                recCfgCls,
-            ).newInstance(null, recCfg)
-            cachedRecognizer = rec
+            val rec = recCls.getDeclaredConstructor(AssetManager::class.java, recCfgCls)
+                .newInstance(null, recCfg)
+            cachedOfflineRec = rec
             return rec
         }
 
-        /** 通过 Kotlin setter 反射创建 `Vad`（Silero VAD）。 */
         @Synchronized
-        private fun ensureVad(context: Context): Any {
+        private fun ensureSenseVoiceVad(
+            context: Context,
+            preset: OfflineVoiceModel.ModelPreset,
+        ): Any {
+            switchPresetIfNeeded(preset.id)
             cachedVad?.let { return it }
-            val dir = OfflineVoiceModel.modelDir(context)
-            val vadPath = File(dir, OfflineVoiceModel.VAD_FILE).absolutePath
+            val root = OfflineVoiceModel.modelsRoot(context)
+            val vadPath = preset.fileForRole(root, "vad")?.absolutePath ?: error("缺少 silero_vad.onnx")
 
             val sileroCls = Class.forName("com.k2fsa.sherpa.onnx.SileroVadModelConfig")
             val sileroCfg = sileroCls.getDeclaredConstructor().newInstance()
@@ -303,14 +495,14 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             sileroCls.getMethod("setThreshold", Float::class.javaPrimitiveType).invoke(sileroCfg, 0.5f)
             sileroCls
                 .getMethod("setMinSilenceDuration", Float::class.javaPrimitiveType)
-                .invoke(sileroCfg, 0.35f)
+                .invoke(sileroCfg, 0.22f)
             sileroCls
                 .getMethod("setMinSpeechDuration", Float::class.javaPrimitiveType)
-                .invoke(sileroCfg, 0.25f)
+                .invoke(sileroCfg, 0.20f)
             sileroCls.getMethod("setWindowSize", Int::class.javaPrimitiveType).invoke(sileroCfg, VAD_WINDOW)
             sileroCls
                 .getMethod("setMaxSpeechDuration", Float::class.javaPrimitiveType)
-                .invoke(sileroCfg, 12.0f)
+                .invoke(sileroCfg, 8.0f)
 
             val vadCfgCls = Class.forName("com.k2fsa.sherpa.onnx.VadModelConfig")
             val vadCfg = vadCfgCls.getDeclaredConstructor().newInstance()
@@ -320,17 +512,121 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             vadCfgCls.getMethod("setProvider", String::class.java).invoke(vadCfg, "cpu")
 
             val vadCls = Class.forName("com.k2fsa.sherpa.onnx.Vad")
-            val vad = vadCls.getDeclaredConstructor(
-                android.content.res.AssetManager::class.java,
-                vadCfgCls,
-            ).newInstance(null, vadCfg)
+            val vad = vadCls.getDeclaredConstructor(AssetManager::class.java, vadCfgCls)
+                .newInstance(null, vadCfg)
             cachedVad = vad
             return vad
         }
 
-        private fun decodeOffline(context: Context, samples: FloatArray): String {
+        @Synchronized
+        private fun ensureOnlineRecognizer(
+            context: Context,
+            preset: OfflineVoiceModel.ModelPreset,
+        ): Any {
+            switchPresetIfNeeded(preset.id)
+            cachedOnlineRec?.let { return it }
+            val root = OfflineVoiceModel.modelsRoot(context)
+            val encoderPath = preset.fileForRole(root, "encoder")?.absolutePath ?: error("缺少 encoder")
+            val decoderPath = preset.fileForRole(root, "decoder")?.absolutePath ?: error("缺少 decoder")
+            val tokensPath = preset.fileForRole(root, "tokens")?.absolutePath ?: error("缺少 tokens.txt")
+
+            val modelCfgCls = Class.forName("com.k2fsa.sherpa.onnx.OnlineModelConfig")
+            val modelCfg = modelCfgCls.getDeclaredConstructor().newInstance()
+
+            if (preset.kind == OfflineVoiceModel.KIND_ONLINE_TRANSDUCER) {
+                val joinerPath = preset.fileForRole(root, "joiner")?.absolutePath ?: error("缺少 joiner")
+                val transCls = Class.forName("com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig")
+                val trans = transCls.getDeclaredConstructor().newInstance()
+                transCls.getMethod("setEncoder", String::class.java).invoke(trans, encoderPath)
+                transCls.getMethod("setDecoder", String::class.java).invoke(trans, decoderPath)
+                transCls.getMethod("setJoiner", String::class.java).invoke(trans, joinerPath)
+                modelCfgCls.getMethod("setTransducer", transCls).invoke(modelCfg, trans)
+            } else {
+                val paraCls = Class.forName("com.k2fsa.sherpa.onnx.OnlineParaformerModelConfig")
+                val para = paraCls.getDeclaredConstructor().newInstance()
+                paraCls.getMethod("setEncoder", String::class.java).invoke(para, encoderPath)
+                paraCls.getMethod("setDecoder", String::class.java).invoke(para, decoderPath)
+                modelCfgCls.getMethod("setParaformer", paraCls).invoke(modelCfg, para)
+            }
+            modelCfgCls.getMethod("setTokens", String::class.java).invoke(modelCfg, tokensPath)
+            modelCfgCls.getMethod("setNumThreads", Int::class.javaPrimitiveType).invoke(modelCfg, 2)
+            modelCfgCls.getMethod("setProvider", String::class.java).invoke(modelCfg, "cpu")
+
+            val ruleCls = Class.forName("com.k2fsa.sherpa.onnx.EndpointRule")
+            val ruleCtor = ruleCls.getDeclaredConstructor(
+                Boolean::class.javaPrimitiveType,
+                Float::class.javaPrimitiveType,
+                Float::class.javaPrimitiveType,
+            )
+            val epCls = Class.forName("com.k2fsa.sherpa.onnx.EndpointConfig")
+            val ep = epCls.getDeclaredConstructor().newInstance()
+            epCls.getMethod("setRule1", ruleCls).invoke(ep, ruleCtor.newInstance(false, 2.0f, 0.0f))
+            epCls.getMethod("setRule2", ruleCls).invoke(ep, ruleCtor.newInstance(true, 0.8f, 0.0f))
+            epCls.getMethod("setRule3", ruleCls).invoke(ep, ruleCtor.newInstance(false, 0.0f, 15.0f))
+
+            val recCfgCls = Class.forName("com.k2fsa.sherpa.onnx.OnlineRecognizerConfig")
+            val recCfg = recCfgCls.getDeclaredConstructor().newInstance()
+            recCfgCls.getMethod("setModelConfig", modelCfgCls).invoke(recCfg, modelCfg)
+            recCfgCls.getMethod("setEndpointConfig", epCls).invoke(recCfg, ep)
+            recCfgCls.getMethod("setEnableEndpoint", Boolean::class.javaPrimitiveType).invoke(recCfg, true)
+            recCfgCls.getMethod("setDecodingMethod", String::class.java).invoke(recCfg, "greedy_search")
+
+            val recCls = Class.forName("com.k2fsa.sherpa.onnx.OnlineRecognizer")
+            val rec = recCls.getDeclaredConstructor(AssetManager::class.java, recCfgCls)
+                .newInstance(null, recCfg)
+            cachedOnlineRec = rec
+            return rec
+        }
+
+        @Synchronized
+        private fun ensurePunctuation(
+            context: Context,
+            preset: OfflineVoiceModel.ModelPreset,
+        ): Any? {
+            cachedPunct?.let { return it }
+            val root = OfflineVoiceModel.modelsRoot(context)
+            val punctFile = preset.fileForRole(root, "punct") ?: return null
+            if (!punctFile.isFile) return null
+            return runCatching {
+                val pmCls = Class.forName("com.k2fsa.sherpa.onnx.OfflinePunctuationModelConfig")
+                val pm = pmCls.getDeclaredConstructor().newInstance()
+                pmCls.getMethod("setCtTransformer", String::class.java).invoke(pm, punctFile.absolutePath)
+                pmCls.getMethod("setNumThreads", Int::class.javaPrimitiveType).invoke(pm, 1)
+                pmCls.getMethod("setProvider", String::class.java).invoke(pm, "cpu")
+
+                val pCfgCls = Class.forName("com.k2fsa.sherpa.onnx.OfflinePunctuationConfig")
+                val pCfg = pCfgCls.getDeclaredConstructor(pmCls).newInstance(pm)
+
+                val pCls = Class.forName("com.k2fsa.sherpa.onnx.OfflinePunctuation")
+                val p = pCls.getDeclaredConstructor(AssetManager::class.java, pCfgCls)
+                    .newInstance(null, pCfg)
+                cachedPunct = p
+                p
+            }.getOrNull()
+        }
+
+        private fun applyPunctuation(
+            context: Context,
+            preset: OfflineVoiceModel.ModelPreset,
+            raw: String,
+        ): String {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return ""
+            val punct = ensurePunctuation(context, preset) ?: return trimmed
+            return runCatching {
+                (punct.javaClass.getMethod("addPunctuation", String::class.java)
+                    .invoke(punct, trimmed) as? String)?.trim().takeUnless { it.isNullOrEmpty() }
+                    ?: trimmed
+            }.getOrDefault(trimmed)
+        }
+
+        private fun decodeSenseVoice(
+            context: Context,
+            preset: OfflineVoiceModel.ModelPreset,
+            samples: FloatArray,
+        ): String {
             if (samples.isEmpty()) return ""
-            val rec = ensureRecognizer(context)
+            val rec = ensureSenseVoiceRecognizer(context, preset)
             val stream = rec.javaClass.getMethod("createStream").invoke(rec)
             try {
                 stream.javaClass

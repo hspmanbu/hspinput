@@ -81,16 +81,24 @@ pub fn draw_toolbar_panel(
         );
     } else {
         let dragging = drag.map(|(idx, _, _)| idx);
-        let drop_at = drag.and_then(|(_, _, drop)| drop);
         for (i, &tool) in placed.iter().enumerate() {
             let cx = card.x + (i % cols) as f32 * cell_w;
             let cy = top + section_h + (i / cols) as f32 * cell_h;
             if dragging == Some(i) {
+                // 目标空位：品牌色高亮描边凹槽，实时指示当前落点
                 canvas.fill_round_rect(
-                    cx + 6.0 * scale,
-                    cy + 6.0 * scale,
-                    cell_w - 12.0 * scale,
-                    cell_h - 12.0 * scale,
+                    cx + 5.0 * scale,
+                    cy + 5.0 * scale,
+                    cell_w - 10.0 * scale,
+                    cell_h - 10.0 * scale,
+                    12.0 * scale,
+                    palette.brand,
+                );
+                canvas.fill_round_rect(
+                    cx + 7.0 * scale,
+                    cy + 7.0 * scale,
+                    cell_w - 14.0 * scale,
+                    cell_h - 14.0 * scale,
                     10.0 * scale,
                     palette.function_key,
                 );
@@ -108,26 +116,6 @@ pub fn draw_toolbar_panel(
                     ToolBadge::Remove,
                 );
             }
-        }
-        if let Some(target) = drop_at {
-            let clamped = target.min(placed.len());
-            let (col, row) = if clamped == placed.len() && clamped > 0 {
-                let prev = clamped - 1;
-                ((prev % cols) + 1, prev / cols)
-            } else {
-                (clamped % cols, clamped / cols)
-            };
-            let bar_w = 3.0 * scale;
-            let bar_x = card.x + col as f32 * cell_w - bar_w * 0.5;
-            let bar_y = top + section_h + row as f32 * cell_h + 10.0 * scale;
-            canvas.fill_round_rect(
-                bar_x,
-                bar_y,
-                bar_w,
-                cell_h - 20.0 * scale,
-                bar_w * 0.5,
-                palette.brand,
-            );
         }
     }
 
@@ -156,32 +144,41 @@ pub fn draw_toolbar_panel(
     if let Some((drag_idx, (fx, fy), _)) = drag
         && let Some(&tool) = placed.get(drag_idx)
     {
-        let fw = cell_w * 0.96;
-        let fh = cell_h * 0.96;
+        // 被拖图标微微放大（1.08×）并带悬浮底托与品牌色外框，跟随手指实时移动
+        let fw = cell_w * 1.08;
+        let fh = cell_h * 1.06;
         let rx = fx - fw * 0.5;
-        let ry = fy - fh * 0.5;
-        canvas.fill_round_rect(rx, ry, fw, fh, 12.0 * scale, palette.key);
+        let ry = fy - fh * 0.5 - 4.0 * scale;
         canvas.fill_round_rect(
-            rx + 1.0 * scale,
-            ry + 1.0 * scale,
-            fw - 2.0 * scale,
-            fh - 2.0 * scale,
-            11.0 * scale,
-            palette.function_key,
+            rx,
+            ry + 3.0 * scale,
+            fw,
+            fh,
+            14.0 * scale,
+            palette.shadow,
+        );
+        canvas.fill_round_rect(rx, ry, fw, fh, 14.0 * scale, palette.brand);
+        canvas.fill_round_rect(
+            rx + 2.0 * scale,
+            ry + 2.0 * scale,
+            fw - 4.0 * scale,
+            fh - 4.0 * scale,
+            12.0 * scale,
+            palette.key,
         );
         draw_panel_icon(
             canvas,
             tool.icon(),
             fx,
-            fy - 10.0 * scale,
-            26.0 * scale,
+            ry + fh * 0.5 - 10.0 * scale,
+            28.0 * scale,
             palette.brand,
         );
         let lbl = fitted_style(
             painter,
             tool.label(),
-            12.0,
-            (fw - 6.0 * scale).max(1.0),
+            12.5,
+            (fw - 8.0 * scale).max(1.0),
             scale,
             FontWeight::REGULAR,
             palette.brand,
@@ -193,7 +190,7 @@ pub fn draw_toolbar_panel(
             tool.label(),
             &lbl,
             fx - sz.width * 0.5,
-            fy + 18.0 * scale - sz.height * 0.5,
+            ry + fh * 0.5 + 18.0 * scale - sz.height * 0.5,
         );
     }
 
@@ -300,7 +297,7 @@ pub fn toolbar_placed_cell_at(
     (idx < placed_len).then_some(idx)
 }
 
-/// 根据拖动坐标计算插入位置下标（范围 `0..placed_len`）。
+/// 根据拖动坐标计算目标格下标（范围 `0..placed_len`，落在格内即触发实时换位）。
 pub fn toolbar_drop_index_at(
     layout: &KeyboardLayout,
     placed_len: usize,
@@ -317,7 +314,9 @@ pub fn toolbar_drop_index_at(
     let cell_w = card.w / cols as f32;
     let in_content = (py - card.y + scroll_y).clamp(section_h, (all_top - 1.0).max(section_h));
     let row = ((in_content - section_h) / cell_h).floor().max(0.0) as usize;
-    let col = ((px - card.x) / cell_w).round().clamp(0.0, cols as f32) as usize;
+    let col = ((px - card.x) / cell_w)
+        .floor()
+        .clamp(0.0, (cols - 1) as f32) as usize;
     Some((row * cols + col).min(placed_len.saturating_sub(1)))
 }
 

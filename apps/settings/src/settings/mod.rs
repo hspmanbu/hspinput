@@ -18,6 +18,7 @@ pub mod themes;
 mod transfer;
 mod user_words_check;
 mod vocabulary;
+mod voice;
 
 #[cfg(test)]
 mod tests;
