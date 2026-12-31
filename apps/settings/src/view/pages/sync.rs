@@ -268,7 +268,7 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
     if let Some(edit) = page.settings.fields.get(&FieldId::WebdavPassword) {
         let has = webdav_sync::has_secret(page.settings.config_path(), webdav_sync::ENV_PASSWORD);
         let input = TextField::new(edit)
-            .password()
+            .secret(true)
             .placeholder(if has {
                 "已设置（输入新值覆盖）"
             } else {
@@ -294,7 +294,7 @@ pub fn sync(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErro
         let has =
             webdav_sync::has_secret(page.settings.config_path(), webdav_sync::ENV_SYNC_PASSWORD);
         let input = TextField::new(edit)
-            .password()
+            .secret(true)
             .placeholder(if has {
                 "已设置（输入新值覆盖）"
             } else {

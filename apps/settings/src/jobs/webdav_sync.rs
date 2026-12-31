@@ -115,8 +115,8 @@ fn build_paths(config_path: &Path) -> WebdavPaths {
         phrases_tsv: Some(qingjian_platform::phrases_path(config_path)),
         blocked_tsv: Some(qingjian_platform::blocked_words_path(config_path)),
         chinese_gloss_tsv: Some(qingjian_platform::chinese_gloss_path(config_path)),
-        user_dicts_dir: user_dirs.as_ref().map(|d| d.dicts()),
-        downloaded_dicts_dir: user_dirs.as_ref().map(|d| d.downloads().join("dicts")),
+        user_dicts_dir: user_dirs.as_ref().map(|d| d.custom_dicts()),
+        downloaded_dicts_dir: user_dirs.as_ref().map(|d| d.downloaded_dicts()),
         secrets_json: config_dir.map(|d| d.join(".env")),
     }
 }

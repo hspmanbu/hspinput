@@ -97,7 +97,7 @@ object WebdavSync {
         val dueByTimer = intervalMin > 0 && System.currentTimeMillis() - lastAt >= intervalMin * 60_000L
         if (!firstAfterBoot && !dueByTimer) return
         p.edit().putString(KEY_LAST_BOOT_ID, bootId).apply()
-        syncNow(context) {}
+        syncNow(context) { _, _ -> }
     }
 
     fun isNonLanHttp(rawUrl: String): Boolean {
