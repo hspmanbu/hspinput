@@ -470,7 +470,7 @@ fn run_webdav_sync_once(config_path: &Path, cfg: &qingjian_platform::WebdavConfi
                 && let (Some(ldir), Some(archive)) = (&learning_dir, &habits_archive)
                 && archive.is_file()
                 && let Ok(mut learner) =
-                    qingjian_learning::FrequencyLearner::from_path(&ldir.join("user.tsv"))
+                    qingjian_learning::FrequencyLearner::from_path(ldir.join("user.tsv"))
             {
                 let _ = learner.import_qjz(archive);
                 qingjian_core::Learner::flush(&mut learner);

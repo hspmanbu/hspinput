@@ -96,7 +96,7 @@ impl WebdavJob {
                     && archive.is_file()
                     && let Some(ldir) = archive.parent()
                     && let Ok(mut learner) =
-                        qingjian_learning::FrequencyLearner::from_path(&ldir.join("user.tsv"))
+                        qingjian_learning::FrequencyLearner::from_path(ldir.join("user.tsv"))
                 {
                     let _ = learner.import_qjz(archive);
                     qingjian_core::Learner::flush(&mut learner);
