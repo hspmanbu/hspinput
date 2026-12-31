@@ -1,4 +1,5 @@
-//! 安卓 WebDAV 加密同步 JNI 入口：复用 `qingjian_download::webdav::sync_now`（rustls + ChaCha20-Poly1305）。
+//! 安卓 WebDAV 加密同步 JNI 入口：复用 `qingjian_download::webdav::sync_now`（rustls + ChaCha20-Poly1305），
+//! 并在同步前后自动通过 `FrequencyLearner::export_qjz` / `import_qjz` 双向合并输入习惯。
 
 use std::panic::catch_unwind;
 use std::path::Path;
@@ -7,6 +8,7 @@ use ::jni::JNIEnv;
 use ::jni::objects::{JObject, JString};
 use ::jni::sys::jstring;
 use qingjian_download::webdav::{self, WebdavConfig, WebdavPaths};
+use qingjian_learning::FrequencyLearner;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -49,6 +51,14 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_webdavSyncNow<'
     let result = catch_unwind(|| {
         let req: Request = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
         let base = Path::new(&user_dir);
+        let user_tsv = base.join("user.tsv");
+        let habits_archive = base.join("habits.qjz");
+        if req.sync_habits
+            && user_tsv.is_file()
+            && let Ok(learner) = FrequencyLearner::from_path(&user_tsv)
+        {
+            let _ = learner.export_qjz(&habits_archive);
+        }
         let cfg = WebdavConfig {
             url: req.url,
             username: req.username,
@@ -63,15 +73,24 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_webdavSyncNow<'
         };
         let paths = WebdavPaths {
             config_shared: Some(base.join("config-shared.toml")),
-            habits_archive: Some(base.join("learning").join("habits.qjz")),
-            phrases_tsv: Some(base.join("custom-phrases.tsv")),
+            habits_archive: Some(habits_archive.clone()),
+            phrases_tsv: Some(base.join("phrases.tsv")),
             blocked_tsv: Some(base.join("blocked-words.tsv")),
             chinese_gloss_tsv: Some(base.join("chinese-gloss.tsv")),
-            user_dicts_dir: Some(base.join("dicts")),
+            user_dicts_dir: Some(base.join("custom-dicts")),
             downloaded_dicts_dir: Some(base.join("downloads").join("dicts")),
             secrets_json: Some(base.join("secrets.json")),
         };
-        webdav::sync_now(&cfg, &paths).map_err(|e| e.to_string())
+        let report = webdav::sync_now(&cfg, &paths).map_err(|e| e.to_string())?;
+        if report.downloaded > 0
+            && req.sync_habits
+            && habits_archive.is_file()
+            && let Ok(mut learner) = FrequencyLearner::from_path(&user_tsv)
+        {
+            let _ = learner.import_qjz(&habits_archive);
+            learner.flush();
+        }
+        Ok::<_, String>(report)
     });
     let payload = match result {
         Ok(Ok(report)) => json!({

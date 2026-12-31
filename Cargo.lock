@@ -4589,6 +4589,7 @@ dependencies = [
  "qingjian-candidate-row",
  "qingjian-core",
  "qingjian-dictionary",
+ "qingjian-download",
  "qingjian-learning",
  "qingjian-lm",
  "qingjian-neural",

@@ -133,6 +133,8 @@ pub fn hit_clipboard_panel(
 
     if showing_phrases {
         Some(PanelHit::CommitItem(shown_phrases[idx].text.clone()))
+    } else if let Some(record_id) = data.clips[idx].file_record_id.clone() {
+        Some(PanelHit::ClipSaveImage(format!("hspfile:{record_id}")))
     } else if let Some(path) = data.clips[idx].image_path.clone() {
         Some(PanelHit::ClipCommitImage(path))
     } else {

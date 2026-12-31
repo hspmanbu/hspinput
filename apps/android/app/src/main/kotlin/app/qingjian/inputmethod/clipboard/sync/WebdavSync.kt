@@ -140,9 +140,16 @@ object WebdavSync {
         }.toString()
 
         thread(name = "hspinput-webdav-sync", isDaemon = true) {
-            val raw = runCatching { Native.webdavSyncNow(ClipboardStore.userDir(app), req) }.getOrNull()
+            val userDirPath = ClipboardStore.userDir(app)
+            if (syncConfig(app)) {
+                runCatching { exportSharedConfig(app, java.io.File(userDirPath, "config-shared.toml")) }
+            }
+            val raw = runCatching { Native.webdavSyncNow(userDirPath, req) }.getOrNull()
             val obj = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
             val ok = obj?.optBoolean("ok", false) == true
+            if (ok && obj!!.optInt("downloaded") > 0 && syncConfig(app)) {
+                runCatching { importSharedConfig(app, java.io.File(userDirPath, "config-shared.toml")) }
+            }
             val msg = if (ok) {
                 "上次成功：上传 ${obj!!.optInt("uploaded")} / 下载 ${obj.optInt("downloaded")} / 跳过 ${obj.optInt("skipped")}"
             } else {
@@ -156,5 +163,74 @@ object WebdavSync {
             running = false
             main.post { onDone(ok, msg) }
         }
+    }
+
+    /** 将安卓跨端通用子集写入 `config-shared.toml`（保留文件中其它平台字段不覆盖）。 */
+    private fun exportSharedConfig(context: Context, file: java.io.File) {
+        val settings = app.qingjian.inputmethod.settings.Settings.load(context)
+        val voice = app.qingjian.inputmethod.voice.VoiceConfig.load(context)
+        val lines = if (file.isFile) file.readLines().toMutableList() else mutableListOf()
+        upsertTomlKey(lines, "general", "shuangpin", "\"${settings.shuangpinScheme}\"")
+        upsertTomlKey(lines, "voice", "model_repo", "\"${voice.modelRepoUrl}\"")
+        upsertTomlKey(lines, "webdav", "interval_minutes", intervalMinutes(context).toString())
+        file.parentFile?.mkdirs()
+        file.writeText(lines.joinToString("\n") + "\n")
+    }
+
+    /** 从远端同步回来的 `config-shared.toml` 回填跨端通用子集（不认识的字段直接忽略）。 */
+    private fun importSharedConfig(context: Context, file: java.io.File) {
+        if (!file.isFile) return
+        var section = ""
+        val prefsEditor = app.qingjian.inputmethod.settings.Settings.preferences(context).edit()
+        for (raw in file.readLines()) {
+            val line = raw.substringBefore('#').trim()
+            if (line.isEmpty()) continue
+            if (line.startsWith("[") && line.endsWith("]")) {
+                section = line.substring(1, line.length - 1).trim()
+                continue
+            }
+            val eq = line.indexOf('=')
+            if (eq <= 0) continue
+            val key = line.substring(0, eq).trim()
+            val value = line.substring(eq + 1).trim().trim('"')
+            when ("$section.$key") {
+                "general.shuangpin" -> if (value.isNotEmpty()) prefsEditor.putString("shuangpin_scheme", value)
+                "voice.model_repo" -> if (value.startsWith("http://") || value.startsWith("https://")) {
+                    app.qingjian.inputmethod.voice.VoiceConfig.set(
+                        context,
+                        app.qingjian.inputmethod.voice.VoiceConfig.KEY_MODEL_REPO,
+                        value,
+                    )
+                }
+                "webdav.interval_minutes" -> value.toIntOrNull()?.let { mins ->
+                    if (mins in INTERVAL_MINUTES) setInt(context, KEY_INTERVAL_MINUTES, mins)
+                }
+            }
+        }
+        prefsEditor.apply()
+    }
+
+    private fun upsertTomlKey(lines: MutableList<String>, section: String, key: String, rawValue: String) {
+        val header = "[$section]"
+        val secIdx = lines.indexOfFirst { it.trim() == header }
+        if (secIdx < 0) {
+            if (lines.isNotEmpty() && lines.last().isNotBlank()) lines.add("")
+            lines.add(header)
+            lines.add("$key = $rawValue")
+            return
+        }
+        var end = lines.size
+        for (i in secIdx + 1 until lines.size) {
+            val t = lines[i].trim()
+            if (t.startsWith("[") && t.endsWith("]")) {
+                end = i
+                break
+            }
+            if (t.startsWith("$key ") || t.startsWith("$key=")) {
+                lines[i] = "$key = $rawValue"
+                return
+            }
+        }
+        lines.add(end, "$key = $rawValue")
     }
 }

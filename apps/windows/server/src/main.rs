@@ -376,9 +376,115 @@ fn main() -> ExitCode {
         tracing::info!(mb, "process working set");
     }
 
+    spawn_webdav_autosync();
+
     let code = serve(router);
     tracing::info!(pid = std::process::id(), ?code, "Server process stopped");
     code
+}
+
+/// 后台加密 WebDAV 自动同步线程：开机/启动首次（延迟 8 秒）自动同步一次，之后按 `[webdav] interval_minutes` 定时同步。
+fn spawn_webdav_autosync() {
+    let _ = std::thread::Builder::new()
+        .name("hspinput-webdav-auto".to_owned())
+        .spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            let mut first = true;
+            let mut last_run = std::time::Instant::now();
+            loop {
+                let cfg = load_config();
+                let interval = u64::from(cfg.webdav.interval_minutes);
+                let due = first
+                    || (interval > 0 && last_run.elapsed().as_secs() >= interval.saturating_mul(60));
+                if cfg.webdav.enabled && due {
+                    first = false;
+                    last_run = std::time::Instant::now();
+                    if let Some(path) = config_path() {
+                        run_webdav_sync_once(&path, &cfg.webdav);
+                    }
+                } else if first {
+                    first = false;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(60));
+            }
+        });
+}
+
+fn read_env_secret_file(config_path: &Path, key: &str) -> String {
+    let env_path = config_path.with_file_name(".env");
+    if let Ok(text) = std::fs::read_to_string(&env_path) {
+        let prefix = format!("{key}=");
+        for line in text.lines() {
+            if let Some(val) = line.strip_prefix(&prefix) {
+                return val.trim().trim_matches('"').to_owned();
+            }
+        }
+    }
+    std::env::var(key).unwrap_or_default()
+}
+
+fn run_webdav_sync_once(config_path: &Path, cfg: &qingjian_platform::WebdavConfig) {
+    let sync_password = read_env_secret_file(config_path, "HSPINPUT_WEBDAV_SYNC_PASSWORD");
+    if cfg.url.trim().is_empty() || sync_password.is_empty() {
+        return;
+    }
+    let password = read_env_secret_file(config_path, "HSPINPUT_WEBDAV_PASSWORD");
+    let user_dirs = qingjian_platform::dirs::user_dir()
+        .zip(qingjian_platform::dirs::local_dir())
+        .map(|(u, l)| UserDirs::new(u, l));
+    let learning_dir = user_dirs.as_ref().map(|d| d.learning());
+    let habits_archive = learning_dir.as_ref().map(|d| d.join("habits.qjz"));
+    // 同步前导出最新输入习惯到 habits.qjz
+    if let (Some(ldir), Some(archive)) = (&learning_dir, &habits_archive) {
+        let user_tsv = ldir.join("user.tsv");
+        if user_tsv.is_file()
+            && let Ok(learner) = qingjian_learning::FrequencyLearner::from_path(&user_tsv)
+        {
+            let _ = learner.export_qjz(archive);
+        }
+    }
+    let dav_cfg = qingjian_download::webdav::WebdavConfig {
+        url: cfg.url.clone(),
+        username: cfg.username.clone(),
+        password,
+        sync_password,
+        folder: cfg.folder.clone(),
+        sync_config: cfg.sync_config,
+        sync_habits: cfg.sync_habits,
+        sync_phrases: cfg.sync_phrases,
+        sync_dicts: cfg.sync_dicts,
+        sync_api_keys: cfg.sync_api_keys,
+    };
+    let paths = qingjian_download::webdav::WebdavPaths {
+        config_shared: Some(config_path.to_path_buf()),
+        habits_archive: habits_archive.clone(),
+        phrases_tsv: Some(qingjian_platform::phrases_path(config_path)),
+        blocked_tsv: Some(qingjian_platform::blocked_words_path(config_path)),
+        chinese_gloss_tsv: Some(qingjian_platform::chinese_gloss_path(config_path)),
+        user_dicts_dir: user_dirs.as_ref().map(|d| d.custom_dicts()),
+        downloaded_dicts_dir: user_dirs.as_ref().map(|d| d.downloaded_dicts()),
+        secrets_json: config_path.parent().map(|d| d.join(".env")),
+    };
+    match qingjian_download::webdav::sync_now(&dav_cfg, &paths) {
+        Ok(report) => {
+            if report.downloaded > 0
+                && let (Some(ldir), Some(archive)) = (&learning_dir, &habits_archive)
+                && archive.is_file()
+                && let Ok(mut learner) =
+                    qingjian_learning::FrequencyLearner::from_path(&ldir.join("user.tsv"))
+            {
+                let _ = learner.import_qjz(archive);
+                learner.flush();
+            }
+            tracing::info!(
+                uploaded = report.uploaded,
+                downloaded = report.downloaded,
+                skipped = report.skipped,
+                "WebDAV auto-sync finished"
+            );
+        }
+        Err(error) => tracing::warn!(%error, "WebDAV auto-sync failed"),
+    }
 }
 
 /// 当前进程的工作集（MB），启动后记一条，方便对内存账。

@@ -192,7 +192,64 @@ internal class RustKeyboardHost(private val service: QingjianInputMethodService)
     }
 
     override fun onSaveImage(path: String) {
+        if (path.startsWith("hspfile:")) {
+            saveSyncedRecordFromKeyboard(path.removePrefix("hspfile:"))
+            return
+        }
         service.saveImage(path)
+    }
+
+    private fun saveSyncedRecordFromKeyboard(recordId: String) {
+        val ctx = service.applicationContext
+        if (!app.qingjian.inputmethod.clipboard.StoragePermissionActivity.hasPermission(ctx)) {
+            app.qingjian.inputmethod.clipboard.StoragePermissionActivity.request(ctx) { granted ->
+                if (granted) saveSyncedRecordFromKeyboard(recordId)
+            }
+            return
+        }
+        kotlin.concurrent.thread(name = "hspinput-kb-file-pull", isDaemon = true) {
+            val userDir = app.qingjian.inputmethod.core.store.ClipboardStore.userDir(ctx)
+            val raw = runCatching { app.qingjian.inputmethod.core.Native.clipboardSyncFiles(userDir) }.getOrNull()
+            val array = raw?.let { runCatching { org.json.JSONArray(it) }.getOrNull() }
+            var found: org.json.JSONObject? = null
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    if (obj.optString("record_id") == recordId) {
+                        found = obj
+                        break
+                    }
+                }
+            }
+            if (found == null) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(ctx, "未找到同步文件记录", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                return@thread
+            }
+            val peerId = found.optString("source_peer")
+            val files = found.optJSONArray("files") ?: return@thread
+            var savedCount = 0
+            var lastErr: String? = null
+            for (i in 0 until files.length()) {
+                val f = files.optJSONObject(i) ?: continue
+                val name = f.optString("name", "file_$i")
+                val size = f.optLong("size", 0L)
+                val sha = f.optString("sha256", "")
+                val res = app.qingjian.inputmethod.clipboard.ClipboardFileSaver.pullAndSave(
+                    ctx, peerId, recordId, i, name, size, sha,
+                )
+                if (res.isSuccess) savedCount++ else lastErr = res.exceptionOrNull()?.message
+            }
+            val msg = if (lastErr == null) {
+                "已保存 $savedCount 个文件至 /Download/hspinput"
+            } else {
+                "保存部分失败（成功 $savedCount）：$lastErr"
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onCommitPair(text: String, back: Int) {

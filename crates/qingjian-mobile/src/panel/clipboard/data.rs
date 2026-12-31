@@ -32,11 +32,38 @@ impl ClipboardData {
         let mut clips: Vec<ClipCard> = history
             .entries()
             .iter()
-            .map(|entry| ClipCard {
-                text: entry.text.clone(),
-                image_path: history
-                    .image_path(entry)
-                    .map(|p| p.to_string_lossy().into_owned()),
+            .map(|entry| {
+                let (text, file_record_id) = if entry.is_files() {
+                    let count = entry.files.len();
+                    let total: u64 = entry.files.iter().map(|f| f.size).sum();
+                    let size_text = if total >= 1024 * 1024 {
+                        format!("{:.1} MB", total as f64 / (1024.0 * 1024.0))
+                    } else if total >= 1024 {
+                        format!("{} KB", total / 1024)
+                    } else {
+                        format!("{total} B")
+                    };
+                    let first = entry
+                        .files
+                        .first()
+                        .map(|f| f.name.as_str())
+                        .unwrap_or("文件");
+                    let summary = if count == 1 {
+                        format!("[文件] {first}（{size_text}）· 点此保存")
+                    } else {
+                        format!("[{count} 个文件] {first} 等（{size_text}）· 点此全部保存")
+                    };
+                    (summary, entry.record_id.clone())
+                } else {
+                    (entry.text.clone(), None)
+                };
+                ClipCard {
+                    text,
+                    image_path: history
+                        .image_path(entry)
+                        .map(|p| p.to_string_lossy().into_owned()),
+                    file_record_id,
+                }
             })
             .collect();
         if clip_limit > 0 && clips.len() > clip_limit {

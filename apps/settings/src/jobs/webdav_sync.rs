@@ -78,7 +78,29 @@ impl WebdavJob {
         thread::Builder::new()
             .name("hspinput-webdav-sync".to_owned())
             .spawn(move || {
+                if let Some(archive) = &paths.habits_archive
+                    && let Some(ldir) = archive.parent()
+                {
+                    let user_tsv = ldir.join("user.tsv");
+                    if user_tsv.is_file()
+                        && let Ok(learner) =
+                            qingjian_learning::FrequencyLearner::from_path(&user_tsv)
+                    {
+                        let _ = learner.export_qjz(archive);
+                    }
+                }
                 let res = webdav::sync_now(&cfg, &paths);
+                if let Ok(ref report) = res
+                    && report.downloaded > 0
+                    && let Some(archive) = &paths.habits_archive
+                    && archive.is_file()
+                    && let Some(ldir) = archive.parent()
+                    && let Ok(mut learner) =
+                        qingjian_learning::FrequencyLearner::from_path(&ldir.join("user.tsv"))
+                {
+                    let _ = learner.import_qjz(archive);
+                    learner.flush();
+                }
                 let mut st = shared.lock().unwrap_or_else(|e| e.into_inner());
                 st.running = false;
                 match res {

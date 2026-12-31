@@ -19,6 +19,7 @@ embed-manifest.workspace = true
 qingjian-core.workspace = true
 arboard.workspace = true
 qingjian-dictionary.workspace = true
+qingjian-download.workspace = true
 qingjian-learning.workspace = true
 qingjian-lm.workspace = true
 qingjian-neural = { workspace = true, features = ["zhiyi-onnx"] }
