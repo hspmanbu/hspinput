@@ -61,7 +61,7 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
 
     if let Some(edit) = page.settings.fields.get(&FieldId::VoiceToken) {
         let has_token = crate::jobs::webdav_sync::has_secret(
-            &page.settings.path,
+            page.settings.config_path(),
             crate::jobs::voice_download::ENV_VOICE_TOKEN,
         );
         let input = TextField::new(edit)
