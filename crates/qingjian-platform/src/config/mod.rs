@@ -99,7 +99,7 @@ pub use quick_select::QuickSelectKeys;
 pub use scheme::{Scheme, scheme_name};
 pub use shift_letter::ShiftLetter;
 pub use shortcut::ShortcutConfig;
-pub use status_bar::{StatusBarConfig, StatusBarStyle};
+pub use status_bar::{CatBreed, StatusBarConfig, StatusBarStyle};
 pub use switch_key::{SwitchKey, SwitchKeys};
 pub use template::TEMPLATE;
 pub use third_input_method::ThirdInputMethod;

@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-/// 悬浮状态条样式：`classic` 经典胶囊条，`cat` 2D 桌面打字小猫。
+/// 悬浮状态条样式：`classic` 经典胶囊条，`cat` 2D 桌面打字小猫（默认）。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StatusBarStyle {
-    #[default]
     Classic,
+    #[default]
     Cat,
 }
 
@@ -16,6 +16,63 @@ impl StatusBarStyle {
         match self {
             Self::Classic => "classic",
             Self::Cat => "cat",
+        }
+    }
+}
+
+/// 2D 打字小猫品种：支持 7 种常见猫咪外观切换。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CatBreed {
+    /// 黑猫（KuroCat 经典款，默认）
+    #[default]
+    Black,
+    /// 布偶
+    Ragdoll,
+    /// 暹罗
+    Siamese,
+    /// 蓝猫
+    BritishBlue,
+    /// 蓝白
+    BlueWhite,
+    /// 美短
+    AmericanShorthair,
+    /// 大橘
+    Orange,
+}
+
+impl CatBreed {
+    pub const ALL: [Self; 7] = [
+        Self::Black,
+        Self::Ragdoll,
+        Self::Siamese,
+        Self::BritishBlue,
+        Self::BlueWhite,
+        Self::AmericanShorthair,
+        Self::Orange,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Black => "black",
+            Self::Ragdoll => "ragdoll",
+            Self::Siamese => "siamese",
+            Self::BritishBlue => "british_blue",
+            Self::BlueWhite => "blue_white",
+            Self::AmericanShorthair => "american_shorthair",
+            Self::Orange => "orange",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Black => "黑猫",
+            Self::Ragdoll => "布偶",
+            Self::Siamese => "暹罗",
+            Self::BritishBlue => "蓝猫",
+            Self::BlueWhite => "蓝白",
+            Self::AmericanShorthair => "美短",
+            Self::Orange => "大橘",
         }
     }
 }
@@ -37,11 +94,14 @@ pub struct StatusBarConfig {
     /// 经典状态条大小（百分比，60–150），见 [`Self::size`]。与候选字号无关。
     pub size: u8,
 
-    /// 状态条样式（`classic` 经典 / `cat` 2D 桌面打字小猫）。
+    /// 状态条样式（`classic` 经典 / `cat` 2D 桌面打字小猫，默认 `cat`）。
     pub style: StatusBarStyle,
 
     /// 打字小猫整体显示大小（百分比，50–200），默认 100。
     pub cat_size: u8,
+
+    /// 打字小猫品种（黑猫 / 布偶 / 暹罗 / 蓝猫 / 蓝白 / 美短 / 大橘）。
+    pub cat_breed: CatBreed,
 }
 
 impl Default for StatusBarConfig {
@@ -51,8 +111,9 @@ impl Default for StatusBarConfig {
             x: None,
             y: None,
             size: 100,
-            style: StatusBarStyle::Classic,
+            style: StatusBarStyle::Cat,
             cat_size: 100,
+            cat_breed: CatBreed::Black,
         }
     }
 }

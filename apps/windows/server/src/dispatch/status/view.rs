@@ -1,4 +1,4 @@
-use qingjian_platform::{Appearance, StatusBarStyle};
+use qingjian_platform::{Appearance, CatBreed, StatusBarStyle};
 use qingjian_render::{Mode, StatusMode};
 
 /// 状态条一次要显示的内容。
@@ -27,6 +27,9 @@ pub struct StatusView {
 
     /// 打字小猫整体显示大小（百分比，50–200）。
     pub cat_size: u8,
+
+    /// 打字小猫品种。
+    pub cat_breed: CatBreed,
 
     /// 输入状态，给节点树画法的主题显示（与候选窗口同一份）。
     pub mode: Mode,

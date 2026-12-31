@@ -3,7 +3,7 @@ use qingjian_platform::protocol::{CandidateSkin, KeyModifiers};
 use qingjian_platform::{
     Appearance, AppsConfig, CandidateRenderer, CommitKeys, Config, FontSlot, HighlightKeys,
     KeyCombo, KeyHintMode, LayoutMode, LogLevel, NumpadDigit, PageKeys, PreeditMode,
-    QuickSelectKeys, Scheme, StatusBarStyle, SwitchKeys, ThirdInputMethod,
+    CatBreed, QuickSelectKeys, Scheme, StatusBarStyle, SwitchKeys, ThirdInputMethod,
 };
 use qingjian_render::{TextWeights, UserFonts};
 
@@ -193,6 +193,9 @@ pub struct RouterConfig {
     /// 打字小猫整体显示大小（`[status_bar] cat_size`，百分比，50–200）。
     pub status_cat_size: u8,
 
+    /// 打字小猫品种（`[status_bar] cat_breed`）。
+    pub status_cat_breed: CatBreed,
+
     /// 拼音侧方案（`[general] scheme`）。
     pub scheme: Scheme,
 
@@ -369,6 +372,7 @@ impl From<&Config> for RouterConfig {
             status_size: config.status_bar.size.clamp(60, 150),
             status_style: config.status_bar.style,
             status_cat_size: config.status_bar.cat_size.clamp(50, 200),
+            status_cat_breed: config.status_bar.cat_breed,
             scheme: config.general.scheme(),
             traditional: config.general.traditional() != TraditionalVariant::Off,
             last_traditional: config.general.last_traditional(),

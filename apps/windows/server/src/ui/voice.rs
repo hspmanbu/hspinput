@@ -24,6 +24,10 @@ pub(super) fn is_installed() -> bool {
     })
 }
 
+pub(super) fn is_recording() -> bool {
+    false
+}
+
 /// 切换离线语音识别；模型未下载时自动引导打开设置页「同步/语音」并记录提示日志。
 pub(super) fn toggle() {
     if !is_installed() {

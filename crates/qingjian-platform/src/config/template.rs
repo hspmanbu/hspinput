@@ -430,10 +430,12 @@ enabled = true
 # y = 0
 # 大小（百分比，60–150）；不跟候选字号走
 size = 100
-# 样式：classic 经典 / cat 2D 桌面打字小猫
-style = "classic"
+# 样式：cat 2D 桌面打字小猫（默认）/ classic 经典
+style = "cat"
 # 打字小猫整体显示大小（百分比，50–200）
 cat_size = 100
+# 打字小猫品种：black（黑猫）/ ragdoll（布偶）/ siamese（暹罗）/ british_blue（蓝猫）/ blue_white（蓝白）/ american_shorthair（美短）/ orange（大橘）
+cat_breed = "black"
 
 [clipboard]
 # 青简剪贴板（实验功能，Windows）：记录复制过的内容，按快捷键从屏幕一边弹出面板。默认关

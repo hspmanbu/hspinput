@@ -5,7 +5,8 @@ use bamboo_slip::{
     Branch, Checkbox, RenderError, SettingRow, TextField, Ui, Visual, group, section_title,
 };
 use qingjian_platform::{
-    DEFAULT_ENGLISH_CANDIDATES_ON, ShiftLetter, StatusBarStyle, SwitchKey, ThirdInputMethod,
+    CatBreed, DEFAULT_ENGLISH_CANDIDATES_ON, ShiftLetter, StatusBarStyle, SwitchKey,
+    ThirdInputMethod,
 };
 
 use crate::i18n::tr;
@@ -203,6 +204,23 @@ pub fn language(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Render
             let style_row = SettingRow::new(tr("language.status_bar_style"))
                 .control(style_picker)
                 .build(ui, theme)?;
+            let mut children = vec![style_row];
+            if is_cat {
+                let breed_picker = choice(
+                    ui,
+                    page,
+                    "status-bar-cat-breed",
+                    &CatBreed::ALL,
+                    config.status_bar.cat_breed,
+                    CatBreed::label,
+                    |breed| Message::set("status_bar", "cat_breed", breed.key()),
+                )?;
+                children.push(
+                    SettingRow::new(tr("language.status_bar_cat_breed"))
+                        .control(breed_picker)
+                        .build(ui, theme)?,
+                );
+            }
             let size_row = if is_cat {
                 percent_slider(
                     ui,
@@ -225,7 +243,8 @@ pub fn language(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, Render
                     !on,
                 )?
             };
-            Ok(vec![style_row, size_row])
+            children.push(size_row);
+            Ok(children)
         })?];
         out.push(section_title(ui, theme, tr("language.section_status_bar"))?);
         out.push(nested(ui, page, rows)?);

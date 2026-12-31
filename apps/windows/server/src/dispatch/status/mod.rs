@@ -233,6 +233,7 @@ impl Router {
                     size: self.config.status_size,
                     style: self.config.status_style,
                     cat_size: self.config.status_cat_size,
+                    cat_breed: self.config.status_cat_breed,
                     mode: self.input_mode(),
                 });
             }
