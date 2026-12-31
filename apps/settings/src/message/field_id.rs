@@ -43,13 +43,14 @@ pub enum FieldId {
     WebdavFolder,
     WebdavPassword,
     WebdavSyncPassword,
-    /// 离线语音模型仓库地址（`[voice] model_repo`）。
+    /// 离线语音模型仓库地址（`[voice] model_repo`）与下载口令（写入 `.env`）。
     VoiceModelRepo,
+    VoiceToken,
 }
 
 impl FieldId {
     /// 启动时自动初始化的输入框（弹窗与行内编辑字段随编辑生命周期创建与销毁）。
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::BaseUrl,
         Self::Model,
         Self::ApiKey,
@@ -69,6 +70,7 @@ impl FieldId {
         Self::WebdavPassword,
         Self::WebdavSyncPassword,
         Self::VoiceModelRepo,
+        Self::VoiceToken,
     ];
 
     /// 配置文件里的键（[`Self::HalfWidthSymbols`] 在 `[general]`，[`Self::FuzzyCustom`] 在 `[fuzzy]`，其余在 `[predict]`）。
@@ -101,6 +103,7 @@ impl FieldId {
             Self::WebdavPassword => "webdav-password",
             Self::WebdavSyncPassword => "webdav-sync-password",
             Self::VoiceModelRepo => "model_repo",
+            Self::VoiceToken => "voice-token",
         }
     }
 }

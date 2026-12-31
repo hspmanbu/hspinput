@@ -64,10 +64,25 @@ class VoiceSettingsActivity : PageActivity() {
                 if (it.isNotEmpty()) VoiceConfig.set(this, VoiceConfig.KEY_MODEL_REPO, it.trim())
                 rebuild()
             },
+            ui.input(
+                R.string.voice_model_token,
+                config.modelTokenHint ?: "未设置（公开源可留空）",
+                "",
+                secret = true,
+            ) {
+                VoiceConfig.saveModelToken(this, it)
+                Notice.show(
+                    this,
+                    ui,
+                    if (it.trim().isEmpty()) "已清除下载口令" else "下载口令已加密保存",
+                    Notice.Kind.OK,
+                )
+                rebuild()
+            },
             ui.row("离线模型状态", status),
             ui.pills(
                 listOfNotNull(
-                    if (OfflineVoiceModel.downloading) "下载中…" else if (installed) "重新下载" else "下载模型",
+                    if (OfflineVoiceModel.downloading) "下载中…" else if (installed) "更新 / 校验模型" else "下载模型",
                     "删除模型".takeIf { installed },
                 ),
                 listOf(!OfflineVoiceModel.downloading, true),
@@ -78,6 +93,7 @@ class VoiceSettingsActivity : PageActivity() {
                     OfflineVoiceModel.download(
                         this,
                         config.modelRepoUrl,
+                        token = config.modelToken,
                         onProgress = { msg -> runOnUiThread { downloadStatus = msg; rebuild() } },
                         onDone = { ok, msg ->
                             runOnUiThread {

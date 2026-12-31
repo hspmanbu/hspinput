@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use bamboo_slip::Waker;
 
+pub const ENV_VOICE_TOKEN: &str = "HSPINPUT_VOICE_TOKEN";
+
 #[derive(Debug, Default, Clone)]
 pub struct VoiceDownloadState {
     pub running: bool,
@@ -30,7 +32,12 @@ impl VoiceDownloadJob {
         d
     }
 
-    pub fn start(&self, repo_url: String, waker: Option<Waker>) -> Result<(), String> {
+    pub fn start(
+        &self,
+        repo_url: String,
+        token: Option<String>,
+        waker: Option<Waker>,
+    ) -> Result<(), String> {
         let dest = model_dir().ok_or_else(|| "无法定位本地模型目录".to_owned())?;
         {
             let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -46,8 +53,11 @@ impl VoiceDownloadJob {
         std::thread::Builder::new()
             .name("hspinput-voice-dl".to_owned())
             .spawn(move || {
-                let res =
-                    qingjian_download::voice::download_sensevoice_models(&repo_url, &dest, |msg| {
+                let res = qingjian_download::voice::download_sensevoice_models(
+                    &repo_url,
+                    token.as_deref(),
+                    &dest,
+                    |msg| {
                         if let Ok(mut s) = state.lock() {
                             s.progress = msg.to_owned();
                             s.dirty = true;
@@ -55,7 +65,8 @@ impl VoiceDownloadJob {
                         if let Some(w) = &waker {
                             w.wake();
                         }
-                    });
+                    },
+                );
                 if let Ok(mut s) = state.lock() {
                     s.running = false;
                     s.progress.clear();

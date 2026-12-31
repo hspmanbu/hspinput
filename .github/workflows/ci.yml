@@ -154,15 +154,15 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Clippy (Server, TSF DLL, Settings, platform)
-        run: cargo clippy -p qingjian-platform -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-windows-settings -p qingjian-settings -p qingjian-clipboard-app --all-targets --locked -- -D warnings
+        run: cargo clippy -p qingjian-platform -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings -p qingjian-clipboard-app --all-targets --locked -- -D warnings
 
       - name: Rustdoc (Server, TSF DLL, Settings)
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-windows-settings -p qingjian-settings -p qingjian-clipboard-app --no-deps --locked
+        run: cargo doc -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings -p qingjian-clipboard-app --no-deps --locked
 
       - name: Test (Server, TSF DLL, Settings, platform)
-        run: cargo test -p qingjian-platform -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-windows-settings -p qingjian-settings -p qingjian-clipboard-app --locked
+        run: cargo test -p qingjian-platform -p qingjian-windows-server -p qingjian-windows-tsf -p qingjian-settings -p qingjian-clipboard-app --locked
 
       - name: Clippy (TSF DLL, 32-bit)
         run: cargo clippy -p qingjian-windows-tsf --target i686-pc-windows-msvc --locked -- -D warnings

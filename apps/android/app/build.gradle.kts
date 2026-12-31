@@ -37,8 +37,9 @@ val appVersionName = if ('-' in appVersion) {
     appVersion
 }
 
-// 发版 CI 从 Secrets 注入，见 docs/notes/release.md
+// 发版 CI 可通过 Secrets 覆盖签名；未配 Secrets 时使用仓库内固定自用签名（保证每次 release 包签名一致，支持直接覆盖升级）
 val releaseKeystore = System.getenv("QINGJIAN_ANDROID_KEYSTORE")?.takeIf { it.isNotEmpty() }
+val selfKeystore = rootDir.resolve("self-release.jks")
 
 android {
     namespace = "app.qingjian.inputmethod"
@@ -54,14 +55,26 @@ android {
         ndk { abiFilters += androidAbis }
     }
 
-    if (releaseKeystore != null) {
-        signingConfigs {
-            create("release") {
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore != null) {
                 storeFile = file(releaseKeystore)
                 storePassword = System.getenv("QINGJIAN_ANDROID_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("QINGJIAN_ANDROID_KEY_ALIAS")
                 keyPassword = System.getenv("QINGJIAN_ANDROID_KEY_PASSWORD")
+            } else if (selfKeystore.isFile) {
+                storeFile = selfKeystore
+                storePassword = "hspinput-self-release"
+                keyAlias = "hspinput"
+                keyPassword = "hspinput-self-release"
             }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 压缩存储 .so（sherpa-onnx + Rust 核心库），显著降低 APK 体积
+            useLegacyPackaging = true
         }
     }
 
@@ -83,8 +96,15 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
-            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (releaseKeystore != null || selfKeystore.isFile) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -132,11 +152,9 @@ val stageData by tasks.registering(Sync::class) {
     val hasGenerated = generated.resolve("dict.qj").isFile
     into(bundledAssets.map { it.dir("data") })
     if (hasGenerated) {
-        // 随包词库按 tools/release/dicts.lock 从词库仓库取，语言模型（含章·章句轻量版 zhangju-lite.qjm）按 models.lock 取（data-fetch.sh 解到 data/generated/）；安卓没有越南语输入，不带越南语两本。
+        // 随包词库按 tools/release/dicts.lock 从词库仓库取，语言模型（含章·章句轻量版 zhangju-lite.qjm）按 models.lock 取（data-fetch.sh 解到 data/generated/）；精简越南语与五笔码表。
         // 其他释义表与领域词库在设置里下载
         from(generated) { include("dict.qj", "zhangju-lite.qjm", "glossary-en.qj", "glossary-zh.qj", "english.qj", "dicts/idioms.qj", "dicts/general.qj", "reigns.tsv", "misreadings.tsv", "chars/*.tsv") }
-        // 五笔码表（形码方案用，与 PC 随包的同一本），放在数据目录顶层
-        from(generated.resolve("schemes")) { include("wubi86.qj") }
     } else {
         from(repoRoot.resolve("assets/sample")) { include("dict.tsv", "glossary-en.tsv", "english.tsv", "chars/*.tsv") }
     }

@@ -52,17 +52,28 @@ object OfflineVoiceModel {
         modelDir(context).deleteRecursively()
     }
 
-    /** 尝试读取自建服务端 `<repo>/manifest.json`，不存在时返回空表。 */
-    private fun fetchManifest(base: String): Map<String, ManifestFile> {
+    private fun applyToken(conn: HttpURLConnection, token: String) {
+        val clean = token.trim()
+        if (clean.isNotEmpty()) {
+            conn.setRequestProperty("Authorization", "Bearer $clean")
+            conn.setRequestProperty("X-Access-Token", clean)
+        }
+    }
+
+    /** 尝试读取自建服务端 `<repo>/manifest.json`，不存在时返回空表；鉴权失败直接抛错。 */
+    private fun fetchManifest(base: String, token: String): Map<String, ManifestFile> {
         val conn = runCatching {
             (URL("$base/manifest.json").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8_000
                 readTimeout = 10_000
                 instanceFollowRedirects = true
+                applyToken(this, token)
             }
         }.getOrNull() ?: return emptyMap()
         return try {
-            if (conn.responseCode !in 200..299) return emptyMap()
+            val code = conn.responseCode
+            if (code == 401 || code == 403) error("下载口令错误或未填写（HTTP $code）")
+            if (code !in 200..299) return emptyMap()
             val raw = conn.inputStream.bufferedReader().use { it.readText() }
             val filesObj = JSONObject(raw).optJSONObject("files") ?: return emptyMap()
             buildMap {
@@ -78,19 +89,18 @@ object OfflineVoiceModel {
                     )
                 }
             }
-        } catch (_: Exception) {
-            emptyMap()
         } finally {
             conn.disconnect()
         }
     }
 
     /**
-     * 从用户配置的仓库根地址下载模型文件（优先读 `manifest.json` 校验 SHA-256）。
+     * 从用户配置的仓库根地址下载模型文件（支持可选 Bearer Token 鉴权与 `manifest.json` SHA-256 校验）。
      */
     fun download(
         context: Context,
         repoUrl: String,
+        token: String = "",
         onProgress: (String) -> Unit,
         onDone: (Boolean, String) -> Unit,
     ) {
@@ -105,7 +115,7 @@ object OfflineVoiceModel {
         thread(name = "hspinput-voice-dl", isDaemon = true) {
             try {
                 onProgress("正在获取模型清单…")
-                val manifest = fetchManifest(base)
+                val manifest = fetchManifest(base, token)
                 for (name in REQUIRED_FILES) {
                     val meta = manifest[name]
                     val dest = File(dir, name)
@@ -118,7 +128,7 @@ object OfflineVoiceModel {
                     }
                     onProgress("正在下载 $name …")
                     val tmp = File(dir, "$name.tmp")
-                    downloadFile("$base/$name", tmp, dest, meta?.sha256.orEmpty()) { pct ->
+                    downloadFile("$base/$name", token, tmp, dest, meta?.sha256.orEmpty()) { pct ->
                         onProgress("正在下载 $name（$pct%）")
                     }
                 }
@@ -133,6 +143,7 @@ object OfflineVoiceModel {
 
     private fun downloadFile(
         url: String,
+        token: String,
         tmp: File,
         dest: File,
         expectedSha256: String,
@@ -142,9 +153,11 @@ object OfflineVoiceModel {
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true
+            applyToken(this, token)
         }
         try {
             val code = conn.responseCode
+            if (code == 401 || code == 403) error("下载口令错误或未填写（HTTP $code）")
             if (code !in 200..299) error("HTTP $code")
             val total = conn.contentLengthLong
             var done = 0L

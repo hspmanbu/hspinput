@@ -35,7 +35,9 @@ impl Settings {
             FieldId::WebdavUrl => self.config.webdav.url.clone(),
             FieldId::WebdavUser => self.config.webdav.username.clone(),
             FieldId::WebdavFolder => self.config.webdav.folder.clone(),
-            FieldId::WebdavPassword | FieldId::WebdavSyncPassword => String::new(),
+            FieldId::WebdavPassword | FieldId::WebdavSyncPassword | FieldId::VoiceToken => {
+                String::new()
+            }
             FieldId::VoiceModelRepo => self.config.voice.model_repo.clone(),
             FieldId::PhraseCode
             | FieldId::PhraseWeight
@@ -142,6 +144,22 @@ impl Settings {
                 let trimmed = text.trim().to_owned();
                 if trimmed != self.config.voice.model_repo {
                     self.write("voice", "model_repo", trimmed);
+                }
+            }
+            FieldId::VoiceToken => {
+                if let Err(err) = crate::jobs::webdav_sync::write_env_secret(
+                    &self.path,
+                    crate::jobs::voice_download::ENV_VOICE_TOKEN,
+                    &text,
+                ) {
+                    self.notice = Some(("voice", err));
+                } else {
+                    let msg = if text.is_empty() {
+                        "已清除模型下载口令".to_owned()
+                    } else {
+                        "模型下载口令已保存到本机".to_owned()
+                    };
+                    self.notice = Some(("voice", msg));
                 }
             }
             FieldId::PhraseCode

@@ -572,7 +572,26 @@ impl App for Settings {
                 if repo != self.config.voice.model_repo && !repo.is_empty() {
                     self.write("voice", "model_repo", repo.clone());
                 }
-                match self.voice_job.start(repo, self.waker.clone()) {
+                let typed_token = self
+                    .fields
+                    .get(&crate::message::FieldId::VoiceToken)
+                    .map(|f| f.text().trim().to_owned())
+                    .filter(|s| !s.is_empty());
+                if let Some(t) = &typed_token {
+                    let _ = crate::jobs::webdav_sync::write_env_secret(
+                        &self.path,
+                        crate::jobs::voice_download::ENV_VOICE_TOKEN,
+                        t,
+                    );
+                }
+                let token = typed_token.or_else(|| {
+                    let saved = crate::jobs::webdav_sync::read_env_secret(
+                        &self.path,
+                        crate::jobs::voice_download::ENV_VOICE_TOKEN,
+                    );
+                    (!saved.is_empty()).then_some(saved)
+                });
+                match self.voice_job.start(repo, token, self.waker.clone()) {
                     Ok(()) => self.notice = Some(("voice", "开始拉取模型清单与文件…".to_owned())),
                     Err(err) => self.notice = Some(("voice", err)),
                 }

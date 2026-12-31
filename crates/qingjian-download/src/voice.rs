@@ -55,9 +55,10 @@ pub fn remove_models(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// 从自定义模型仓库地址同步下载 3 个模型文件至 `dest_dir`（含可选 SHA-256 校验与原子落盘）。
+/// 从自定义模型仓库地址同步下载 3 个模型文件至 `dest_dir`（支持可选 Bearer Token 鉴权、SHA-256 校验与原子落盘）。
 pub fn download_sensevoice_models(
     repo_url: &str,
+    token: Option<&str>,
     dest_dir: &Path,
     mut on_progress: impl FnMut(&str),
 ) -> Result<(), String> {
@@ -65,6 +66,7 @@ pub fn download_sensevoice_models(
     if !base.starts_with("http://") && !base.starts_with("https://") {
         return Err("模型仓库地址必须以 http:// 或 https:// 开头".to_owned());
     }
+    let clean_token = token.map(str::trim).filter(|s| !s.is_empty());
     std::fs::create_dir_all(dest_dir).map_err(|e| format!("创建模型目录失败：{e}"))?;
 
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -80,7 +82,7 @@ pub fn download_sensevoice_models(
             .map_err(|e| format!("初始化 HTTP 客户端失败：{e}"))?;
 
         on_progress("正在获取服务端模型清单…");
-        let manifest = fetch_manifest(&client, base).await;
+        let manifest = fetch_manifest(&client, base, clean_token).await?;
 
         for name in REQUIRED_FILES {
             let expected = manifest.get(name);
@@ -98,49 +100,74 @@ pub fn download_sensevoice_models(
             let url = format!("{base}/{name}");
             let tmp = dest_dir.join(format!("{name}.tmp"));
             let expected_hash = expected.map(|m| m.sha256.as_str()).unwrap_or("");
-            download_one(&client, &url, &tmp, &dest, expected_hash, |pct| {
-                on_progress(&format!("正在下载 {name}（{pct}%）"));
-            })
+            download_one(
+                &client,
+                &url,
+                clean_token,
+                &tmp,
+                &dest,
+                expected_hash,
+                |pct| {
+                    on_progress(&format!("正在下载 {name}（{pct}%）"));
+                },
+            )
             .await?;
         }
         Ok(())
     })
 }
 
-async fn fetch_manifest(client: &reqwest::Client, base: &str) -> HashMap<String, ManifestEntry> {
+fn attach_token(req: reqwest::RequestBuilder, token: Option<&str>) -> reqwest::RequestBuilder {
+    match token {
+        Some(t) => req
+            .header("Authorization", format!("Bearer {t}"))
+            .header("X-Access-Token", t),
+        None => req,
+    }
+}
+
+async fn fetch_manifest(
+    client: &reqwest::Client,
+    base: &str,
+    token: Option<&str>,
+) -> Result<HashMap<String, ManifestEntry>, String> {
     let url = format!("{base}/manifest.json");
-    let Ok(resp) = client
-        .get(&url)
-        .timeout(Duration::from_secs(10))
+    let Ok(resp) = attach_token(client.get(&url).timeout(Duration::from_secs(10)), token)
         .send()
         .await
     else {
-        return HashMap::new();
+        return Ok(HashMap::new());
     };
+    if resp.status().as_u16() == 401 || resp.status().as_u16() == 403 {
+        return Err("下载口令错误或未填写（HTTP 401）".to_owned());
+    }
     if !resp.status().is_success() {
-        return HashMap::new();
+        return Ok(HashMap::new());
     }
     let Ok(bytes) = resp.bytes().await else {
-        return HashMap::new();
+        return Ok(HashMap::new());
     };
-    serde_json::from_slice::<RemoteManifest>(&bytes)
+    Ok(serde_json::from_slice::<RemoteManifest>(&bytes)
         .map(|m| m.files)
-        .unwrap_or_default()
+        .unwrap_or_default())
 }
 
 async fn download_one(
     client: &reqwest::Client,
     url: &str,
+    token: Option<&str>,
     tmp: &Path,
     dest: &Path,
     expected_sha256: &str,
     mut on_pct: impl FnMut(u8),
 ) -> Result<(), String> {
-    let mut resp = client
-        .get(url)
+    let mut resp = attach_token(client.get(url), token)
         .send()
         .await
         .map_err(|e| format!("请求失败（{url}）：{e}"))?;
+    if resp.status().as_u16() == 401 || resp.status().as_u16() == 403 {
+        return Err("下载口令错误或未填写（HTTP 401）".to_owned());
+    }
     if !resp.status().is_success() {
         return Err(format!(
             "下载失败：HTTP {}（{url}）",

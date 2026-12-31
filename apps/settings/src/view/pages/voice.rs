@@ -59,6 +59,35 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
         );
     }
 
+    if let Some(edit) = page.settings.fields.get(&FieldId::VoiceToken) {
+        let has_token = crate::jobs::webdav_sync::has_secret(
+            &page.settings.path,
+            crate::jobs::voice_download::ENV_VOICE_TOKEN,
+        );
+        let input = TextField::new(edit)
+            .placeholder(if has_token {
+                "已保存（留空按回车可清除）"
+            } else {
+                "可选，对应服务端 HSPINPUT_DOWNLOAD_TOKEN"
+            })
+            .secret(true)
+            .width(260.0)
+            .build(
+                ui,
+                theme,
+                ("field", FieldId::VoiceToken),
+                |e| Message::Edit(FieldId::VoiceToken, e),
+                Some(Message::Commit(FieldId::VoiceToken)),
+                Some(Message::Cancel(FieldId::VoiceToken)),
+            )?;
+        rows.push(
+            SettingRow::new("下载口令（选填）")
+                .detail("服务端开启鉴权时填写，自动以 Bearer Token 校验，仅加密/本地存放在 .env 中")
+                .control(input)
+                .build(ui, theme)?,
+        );
+    }
+
     let runtime_text = if runtime_ok {
         "已内置 sherpa-onnx-c-api.dll（就绪）"
     } else if cfg!(windows) {

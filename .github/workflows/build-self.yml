@@ -1,11 +1,11 @@
-# 自用 Fork 专用的 Windows 与 Android 构建工作流（不依赖官方签名私钥、macOS 公证或官网 token）。
-# 触发方式：手动点击 Run workflow，或推送 `self-v*` 标签。
+# H输入（hspinput）自用双端发布工作流（Windows 安装包 + Android Release APK）。
+# 触发方式：推送 `v*`（或兼容 `self-v*`）标签，或手动点击 Run workflow。
 name: build-self
 
 on:
   workflow_dispatch:
   push:
-    tags: ['self-v*']
+    tags: ['v*', 'self-v*']
 
 env:
   CARGO_TERM_COLOR: always
@@ -35,6 +35,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      - name: Sync version from release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python tools/release/stamp_self_version.py "$GITHUB_REF_NAME"
+
       - name: Fetch product data
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,7 +57,9 @@ jobs:
           tar -xjf $archive -C $extract
           $dest = 'target\installer\sherpa-runtime'
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Get-ChildItem -Path $extract -Recurse -Filter '*.dll' | Copy-Item -Destination $dest -Force
+          Get-ChildItem -Path $extract -Recurse -Filter '*.dll' |
+            Where-Object { $_.Name -ne 'sherpa-onnx-cxx-api.dll' } |
+            Copy-Item -Destination $dest -Force
           Get-ChildItem $dest | Format-Table Name, Length
 
       - name: Install Inno Setup 7.1.0
@@ -80,11 +86,11 @@ jobs:
           if-no-files-found: error
 
       - name: Upload to release on tag
-        if: startsWith(github.ref, 'refs/tags/self-v')
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "H输入 $GITHUB_REF_NAME" --notes "自用构建（Windows + Android）"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "H输入 $GITHUB_REF_NAME" --notes "H输入（hspinput）Windows + Android 双端发布构建"
           gh release upload "$GITHUB_REF_NAME" target/installer/hspinput-*-windows-x86_64-setup.exe --clobber
 
   android:
@@ -105,6 +111,10 @@ jobs:
           targets: aarch64-linux-android
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Sync version from release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python3 tools/release/stamp_self_version.py "$GITHUB_REF_NAME"
 
       - name: Use JDK 21
         run: |
@@ -135,25 +145,23 @@ jobs:
             https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
           ls -lh apps/android/app/libs/sherpa-onnx-2.0.4.aar
 
-      - name: Build Android APK (signed if keystore secret is configured, otherwise debug)
+      - name: Build Android Release APK (R8 minified + fixed self signing)
         env:
           KEYSTORE_BASE64: ${{ secrets.HSPINPUT_ANDROID_KEYSTORE }}
           QINGJIAN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.HSPINPUT_ANDROID_KEYSTORE_PASSWORD }}
           QINGJIAN_ANDROID_KEY_ALIAS: ${{ secrets.HSPINPUT_ANDROID_KEY_ALIAS }}
           QINGJIAN_ANDROID_KEY_PASSWORD: ${{ secrets.HSPINPUT_ANDROID_KEY_PASSWORD }}
         run: |
-          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          VER="${APP_VERSION:-$(grep -m1 '^version = ' apps/android/core/Cargo.toml | cut -d'"' -f2)}"
           mkdir -p target/android-package
           if [[ -n "$KEYSTORE_BASE64" ]]; then
             export QINGJIAN_ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
             echo "$KEYSTORE_BASE64" | base64 -d > "$QINGJIAN_ANDROID_KEYSTORE"
-            (cd apps/android && ./gradlew assembleRelease --no-daemon --console=plain)
-            rm -f "$QINGJIAN_ANDROID_KEYSTORE"
-            cp apps/android/app/build/outputs/apk/release/app-release.apk "target/android-package/hspinput-${SHORT_SHA}-android-arm64.apk"
-          else
-            (cd apps/android && ./gradlew assembleDebug --no-daemon --console=plain)
-            cp apps/android/app/build/outputs/apk/debug/app-debug.apk "target/android-package/hspinput-${SHORT_SHA}-android-arm64-debug.apk"
           fi
+          (cd apps/android && ./gradlew assembleRelease --no-daemon --console=plain)
+          rm -f "$RUNNER_TEMP/release.jks"
+          cp apps/android/app/build/outputs/apk/release/app-release.apk "target/android-package/hspinput-${VER}-android-arm64.apk"
+          ls -lh "target/android-package/hspinput-${VER}-android-arm64.apk"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
@@ -163,9 +171,9 @@ jobs:
           if-no-files-found: error
 
       - name: Upload to release on tag
-        if: startsWith(github.ref, 'refs/tags/self-v')
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "H输入 $GITHUB_REF_NAME" --notes "自用构建（Windows + Android）"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "H输入 $GITHUB_REF_NAME" --notes "H输入（hspinput）Windows + Android 双端发布构建"
           gh release upload "$GITHUB_REF_NAME" target/android-package/*.apk --clobber

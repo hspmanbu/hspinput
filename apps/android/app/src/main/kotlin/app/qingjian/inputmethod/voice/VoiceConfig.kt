@@ -13,6 +13,7 @@ class VoiceConfig(
     val resourceId: String,
     private val apiKey: String?,
     val modelRepoUrl: String = DEFAULT_MODEL_REPO,
+    val modelToken: String = "",
 ) {
     /** 选了服务且填了密钥（或离线模型已就绪）才算配好。 */
     val ready get() = when (provider) {
@@ -23,6 +24,12 @@ class VoiceConfig(
 
     /** 设置页显示用：只露末尾 4 位。 */
     val keyHint: String? get() = apiKey?.takeIf { it.length > 4 }?.let { "····${it.takeLast(4)}" }
+
+    /** 模型下载口令掩码提示（已保存时只露末尾 4 位）。 */
+    val modelTokenHint: String?
+        get() = modelToken.takeIf { it.isNotEmpty() }?.let {
+            if (it.length > 4) "····${it.takeLast(4)}" else "已设置"
+        }
 
     fun toJson(): String = JSONObject()
         .put("provider", provider)
@@ -46,6 +53,7 @@ class VoiceConfig(
         const val KEY_RESOURCE = "resource_id"
         const val KEY_MODEL_REPO = "model_repo_url"
         private const val KEY_CIPHER = "api_key_cipher"
+        private const val KEY_MODEL_TOKEN_CIPHER = "model_token_cipher"
 
         fun load(context: Context): VoiceConfig {
             val prefs = prefs(context)
@@ -54,6 +62,7 @@ class VoiceConfig(
                 prefs.getString(KEY_RESOURCE, null) ?: RESOURCE_HOURLY,
                 prefs.getString(KEY_CIPHER, null)?.let(SecretStore::open),
                 prefs.getString(KEY_MODEL_REPO, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_REPO,
+                prefs.getString(KEY_MODEL_TOKEN_CIPHER, null)?.let(SecretStore::open).orEmpty(),
             )
         }
 
@@ -67,6 +76,19 @@ class VoiceConfig(
 
         fun clearKey(context: Context) {
             prefs(context).edit().remove(KEY_CIPHER).apply()
+        }
+
+        fun saveModelToken(context: Context, token: String) {
+            val clean = token.trim()
+            if (clean.isEmpty()) {
+                clearModelToken(context)
+            } else {
+                prefs(context).edit().putString(KEY_MODEL_TOKEN_CIPHER, SecretStore.seal(clean)).apply()
+            }
+        }
+
+        fun clearModelToken(context: Context) {
+            prefs(context).edit().remove(KEY_MODEL_TOKEN_CIPHER).apply()
         }
 
         fun prefs(context: Context) = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
