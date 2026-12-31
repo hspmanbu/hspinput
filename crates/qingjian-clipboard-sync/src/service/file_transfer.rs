@@ -14,6 +14,7 @@ use super::{CONNECT_TIMEOUT, IO_TIMEOUT, device_id_of, lock};
 use crate::channel::{accept, connect_file};
 use crate::error::SyncError;
 use crate::peers::hex;
+use crate::sync::Replica;
 
 /// 单块流式传输大小（64 KiB；受 Noise 单帧上限 65535 字节约束，留出 16 字节 tag 与余量）。
 const CHUNK_SIZE: usize = 60 * 1024;
