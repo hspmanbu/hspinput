@@ -237,8 +237,21 @@ pub fn draw_active_panel(
             0.0
         }
         ActivePanel::Toolbar {
-            placed, scroll_y, ..
-        } => draw_toolbar_panel(canvas, painter, layout, palette, placed, *scroll_y),
+            placed,
+            scroll_y,
+            dragging_idx,
+            drag_pos,
+            drop_idx,
+            ..
+        } => draw_toolbar_panel(
+            canvas,
+            painter,
+            layout,
+            palette,
+            placed,
+            *scroll_y,
+            dragging_idx.map(|idx| (idx, *drag_pos, *drop_idx)),
+        ),
         ActivePanel::Clipboard {
             tab,
             group_idx,

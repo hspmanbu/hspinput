@@ -13,7 +13,7 @@ use crate::panel::{
     ActivePanel, CatalogKind, PanelHit, VoiceTarget, catalog_grid_width, catalog_item_cell_at,
     catalog_step_category, catalog_tabs_scroll_axis, clipboard_card_at, edit_panel_tile_at,
     hit_test_panel, panel_body_contains, phrase_group_bar_rect, piece_chip_at, remove_clip_entry,
-    voice_target_at,
+    toolbar_placed_cell_at, voice_target_at,
 };
 use crate::session::ShellCommand;
 
@@ -177,6 +177,8 @@ impl MobileKeyboard {
                 tab_scroll_axis: Some(vertical),
                 phrase_group_scroll: false,
                 catalog_swiping: false,
+                toolbar_drag_idx: None,
+                toolbar_reordering: false,
                 last_axis_pos: if vertical { event.y } else { event.x },
                 last_ms: event.time_ms,
                 velocity_px_s: 0.0,
@@ -204,6 +206,8 @@ impl MobileKeyboard {
                 tab_scroll_axis: None,
                 phrase_group_scroll: true,
                 catalog_swiping: false,
+                toolbar_drag_idx: None,
+                toolbar_reordering: false,
                 last_axis_pos: event.x,
                 last_ms: event.time_ms,
                 velocity_px_s: 0.0,
@@ -251,6 +255,12 @@ impl MobileKeyboard {
                 ),
                 _ => None,
             };
+            let toolbar_drag_idx = match &self.panel {
+                ActivePanel::Toolbar {
+                    placed, scroll_y, ..
+                } => toolbar_placed_cell_at(&self.layout, placed.len(), *scroll_y, event.x, event.y),
+                _ => None,
+            };
             self.pieces_long_press =
                 sweep_start.map(|idx| (event.id, idx, event.x, event.y, event.time_ms));
             self.panel_drag = Some(PanelDrag {
@@ -269,6 +279,8 @@ impl MobileKeyboard {
                 tab_scroll_axis: None,
                 phrase_group_scroll: false,
                 catalog_swiping: false,
+                toolbar_drag_idx,
+                toolbar_reordering: false,
                 last_axis_pos: event.y,
                 last_ms: event.time_ms,
                 velocity_px_s: 0.0,
@@ -472,12 +484,35 @@ impl MobileKeyboard {
         let was_sweeping = drag
             .as_ref()
             .is_some_and(|d| d.pointer_id == event.id && d.sweeping);
+        let was_reordering = drag
+            .as_ref()
+            .is_some_and(|d| d.pointer_id == event.id && d.toolbar_reordering);
         let was_dragged = drag
             .as_ref()
             .is_some_and(|d| d.pointer_id == event.id && d.dragged);
 
         if was_repeat || was_preview {
             // 可连发键已在 Down 触发，长按预览已在 on_tick 触发，抬手均不再重复触发
+        } else if was_reordering {
+            if let ActivePanel::Toolbar {
+                placed,
+                dragging_idx,
+                drop_idx,
+                ..
+            } = &mut self.panel
+            {
+                if let (Some(from), Some(to)) = (dragging_idx.take(), drop_idx.take())
+                    && from < placed.len()
+                    && to < placed.len()
+                    && from != to
+                {
+                    let item = placed.remove(from);
+                    placed.insert(to, item);
+                    fb.haptic = true;
+                }
+                self.refresh_panel_data();
+            }
+            fb.needs_render = true;
         } else if was_catalog_swiping {
             let mut switched_to: Option<(CatalogKind, usize)> = None;
             if let ActivePanel::Catalog {
@@ -617,6 +652,17 @@ impl MobileKeyboard {
             .is_some_and(|r| r.pointer_id == event.id)
         {
             self.panel_repeat = None;
+        }
+        if let ActivePanel::Toolbar {
+            dragging_idx,
+            drop_idx,
+            ..
+        } = &mut self.panel
+            && (dragging_idx.is_some() || drop_idx.is_some())
+        {
+            *dragging_idx = None;
+            *drop_idx = None;
+            fb.needs_render = true;
         }
         self.panel_drag = None;
         if let ActivePanel::Clipboard {

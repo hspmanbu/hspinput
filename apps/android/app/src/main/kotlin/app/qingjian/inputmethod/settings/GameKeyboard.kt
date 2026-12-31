@@ -18,6 +18,8 @@ data class GameKeyboard(
     val glosses: Boolean,
     /** 用游戏键盘的应用（包名）。 */
     val apps: Set<String>,
+    /** 手动切回普通键盘后排除自动启用的应用（包名）。 */
+    val excludedApps: Set<String>,
 ) {
     /** 键盘大小：[widthFraction] 是占屏幕宽的比例，[heightPercent] 是行高（同 [Settings.heightPercent]）。 */
     enum class Size(val label: Int, val widthFraction: Float, val heightPercent: Int) {
@@ -35,6 +37,7 @@ data class GameKeyboard(
         const val KEY_SIZE = "game_size"
         const val KEY_GLOSSES = "game_glosses"
         const val KEY_APPS = "game_apps"
+        const val KEY_EXCLUDED_APPS = "game_excluded_apps"
         private const val KEY_SEEN = "game_seen"
         private const val KEY_POSITION_PREFIX = "game_position:"
 
@@ -52,6 +55,7 @@ data class GameKeyboard(
                 size = Size.entries.firstOrNull { it.name == prefs.getString(KEY_SIZE, null) } ?: Size.MEDIUM,
                 glosses = prefs.getBoolean(KEY_GLOSSES, false),
                 apps = prefs.getStringSet(KEY_APPS, null).orEmpty().toSet(),
+                excludedApps = prefs.getStringSet(KEY_EXCLUDED_APPS, null).orEmpty().toSet(),
             )
         }
 
@@ -66,8 +70,36 @@ data class GameKeyboard(
         fun setApp(context: Context, packageName: String, on: Boolean) {
             val prefs = Settings.preferences(context)
             val apps = prefs.getStringSet(KEY_APPS, null).orEmpty().toMutableSet()
-            if (on) apps += packageName else apps -= packageName
-            prefs.edit().putStringSet(KEY_APPS, apps).apply()
+            val excluded = prefs.getStringSet(KEY_EXCLUDED_APPS, null).orEmpty().toMutableSet()
+            if (on) {
+                apps += packageName
+                excluded -= packageName
+            } else {
+                apps -= packageName
+            }
+            prefs.edit()
+                .putStringSet(KEY_APPS, apps)
+                .putStringSet(KEY_EXCLUDED_APPS, excluded)
+                .apply()
+        }
+
+        fun setExcluded(context: Context, packageName: String, excluded: Boolean) {
+            val prefs = Settings.preferences(context)
+            val set = prefs.getStringSet(KEY_EXCLUDED_APPS, null).orEmpty().toMutableSet()
+            if (excluded) set += packageName else set -= packageName
+            prefs.edit().putStringSet(KEY_EXCLUDED_APPS, set).apply()
+        }
+
+        /** 横屏且总开关开着时，自动将未排除的非自身应用加入游戏键盘列表并启用。 */
+        fun autoEnableIfLandscape(context: Context, packageName: String): Boolean {
+            if (packageName == context.packageName) return false
+            if (context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return false
+            val game = load(context)
+            if (!game.enabled || packageName in game.apps || packageName in game.excludedApps) return false
+            val prefs = Settings.preferences(context)
+            val apps = game.apps.toMutableSet().apply { add(packageName) }
+            prefs.edit().putStringSet(KEY_APPS, apps).commit()
+            return true
         }
 
         /** 横屏打过字的应用，最近的在前。一行一个「包名\t名字」，按时间先后排。 */

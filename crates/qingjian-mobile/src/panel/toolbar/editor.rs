@@ -13,7 +13,8 @@ use crate::surface::icons::{PanelIcon, draw_panel_icon};
 use crate::theme::MobilePalette;
 use bamboo_slip::{Canvas, FontWeight, TextPainter};
 
-/// 绘制定制工具栏面板（左上 ✓ + 中间下划线标题 + 右上「恢复默认」+ 16dp 圆角卡 + 矢量图标宫格）。
+/// 绘制定制工具栏面板（左上 ✓ + 中间下划线标题 + 右上「恢复默认」+ 16dp 圆角卡 + 矢量图标宫格，支持拖动排序）。
+#[allow(clippy::too_many_arguments)]
 pub fn draw_toolbar_panel(
     canvas: &mut Canvas,
     painter: &mut TextPainter,
@@ -21,6 +22,7 @@ pub fn draw_toolbar_panel(
     palette: &MobilePalette,
     placed: &[ToolbarTool],
     scroll_y: f32,
+    drag: Option<(usize, (f32, f32), Option<usize>)>,
 ) -> f32 {
     let scale = layout.scale;
     draw_panel_header(
@@ -78,18 +80,53 @@ pub fn draw_toolbar_panel(
             top + section_h + (cell_h - esz.height) * 0.5,
         );
     } else {
+        let dragging = drag.map(|(idx, _, _)| idx);
+        let drop_at = drag.and_then(|(_, _, drop)| drop);
         for (i, &tool) in placed.iter().enumerate() {
-            draw_toolbar_cell(
-                canvas,
-                painter,
-                palette,
-                scale,
-                card.x + (i % cols) as f32 * cell_w,
-                top + section_h + (i / cols) as f32 * cell_h,
-                cell_w,
-                cell_h,
-                tool,
-                ToolBadge::Remove,
+            let cx = card.x + (i % cols) as f32 * cell_w;
+            let cy = top + section_h + (i / cols) as f32 * cell_h;
+            if dragging == Some(i) {
+                canvas.fill_round_rect(
+                    cx + 6.0 * scale,
+                    cy + 6.0 * scale,
+                    cell_w - 12.0 * scale,
+                    cell_h - 12.0 * scale,
+                    10.0 * scale,
+                    palette.function_key,
+                );
+            } else {
+                draw_toolbar_cell(
+                    canvas,
+                    painter,
+                    palette,
+                    scale,
+                    cx,
+                    cy,
+                    cell_w,
+                    cell_h,
+                    tool,
+                    ToolBadge::Remove,
+                );
+            }
+        }
+        if let Some(target) = drop_at {
+            let clamped = target.min(placed.len());
+            let (col, row) = if clamped == placed.len() && clamped > 0 {
+                let prev = clamped - 1;
+                ((prev % cols) + 1, prev / cols)
+            } else {
+                (clamped % cols, clamped / cols)
+            };
+            let bar_w = 3.0 * scale;
+            let bar_x = card.x + col as f32 * cell_w - bar_w * 0.5;
+            let bar_y = top + section_h + row as f32 * cell_h + 10.0 * scale;
+            canvas.fill_round_rect(
+                bar_x,
+                bar_y,
+                bar_w,
+                cell_h - 20.0 * scale,
+                bar_w * 0.5,
+                palette.brand,
             );
         }
     }
@@ -115,6 +152,50 @@ pub fn draw_toolbar_panel(
         );
     }
     canvas.pop_clip();
+
+    if let Some((drag_idx, (fx, fy), _)) = drag
+        && let Some(&tool) = placed.get(drag_idx)
+    {
+        let fw = cell_w * 0.96;
+        let fh = cell_h * 0.96;
+        let rx = fx - fw * 0.5;
+        let ry = fy - fh * 0.5;
+        canvas.fill_round_rect(rx, ry, fw, fh, 12.0 * scale, palette.key);
+        canvas.fill_round_rect(
+            rx + 1.0 * scale,
+            ry + 1.0 * scale,
+            fw - 2.0 * scale,
+            fh - 2.0 * scale,
+            11.0 * scale,
+            palette.function_key,
+        );
+        draw_panel_icon(
+            canvas,
+            tool.icon(),
+            fx,
+            fy - 10.0 * scale,
+            26.0 * scale,
+            palette.brand,
+        );
+        let lbl = fitted_style(
+            painter,
+            tool.label(),
+            12.0,
+            (fw - 6.0 * scale).max(1.0),
+            scale,
+            FontWeight::REGULAR,
+            palette.brand,
+            palette.text_gamma,
+        );
+        let sz = painter.measure(tool.label(), &lbl);
+        painter.draw(
+            canvas,
+            tool.label(),
+            &lbl,
+            fx - sz.width * 0.5,
+            fy + 18.0 * scale - sz.height * 0.5,
+        );
+    }
 
     (content_h - card.h).max(0.0)
 }
@@ -187,6 +268,59 @@ pub fn toolbar_panel_max_scroll(layout: &KeyboardLayout, placed_len: usize) -> f
     let card = content_card_rect(layout);
     let (_, _, _, content_h) = toolbar_panel_metrics(layout, placed_len);
     (content_h - card.h).max(0.0)
+}
+
+/// 命中「已放工具」宫格的下标（拖动排序起点）。
+pub fn toolbar_placed_cell_at(
+    layout: &KeyboardLayout,
+    placed_len: usize,
+    scroll_y: f32,
+    px: f32,
+    py: f32,
+) -> Option<usize> {
+    if placed_len == 0 {
+        return None;
+    }
+    let card = content_card_rect(layout);
+    if !card.contains(px, py) {
+        return None;
+    }
+    let (section_h, cell_h, all_top, _) = toolbar_panel_metrics(layout, placed_len);
+    let in_content = py - card.y + scroll_y;
+    if in_content < section_h || in_content >= all_top {
+        return None;
+    }
+    let cols = 5usize;
+    let cell_w = card.w / cols as f32;
+    let col = ((px - card.x) / cell_w)
+        .floor()
+        .clamp(0.0, (cols - 1) as f32) as usize;
+    let row = ((in_content - section_h) / cell_h).floor() as usize;
+    let idx = row * cols + col;
+    (idx < placed_len).then_some(idx)
+}
+
+/// 根据拖动坐标计算插入位置下标（范围 `0..placed_len`）。
+pub fn toolbar_drop_index_at(
+    layout: &KeyboardLayout,
+    placed_len: usize,
+    scroll_y: f32,
+    px: f32,
+    py: f32,
+) -> Option<usize> {
+    if placed_len == 0 {
+        return None;
+    }
+    let card = content_card_rect(layout);
+    let (section_h, cell_h, all_top, _) = toolbar_panel_metrics(layout, placed_len);
+    let cols = 5usize;
+    let cell_w = card.w / cols as f32;
+    let in_content = (py - card.y + scroll_y).clamp(section_h, (all_top - 1.0).max(section_h));
+    let row = ((in_content - section_h) / cell_h).floor().max(0.0) as usize;
+    let col = ((px - card.x) / cell_w)
+        .round()
+        .clamp(0.0, cols as f32) as usize;
+    Some((row * cols + col).min(placed_len.saturating_sub(1)))
 }
 
 /// 定制工具栏面板点击命中测试。

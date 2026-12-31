@@ -59,6 +59,7 @@ class GameKeyboardActivity : PageActivity() {
         return seen.map { app ->
             ui.toggle(app.label, null, app.packageName in game.apps, null) {
                 GameKeyboard.setApp(this, app.packageName, it)
+                GameKeyboard.setExcluded(this, app.packageName, !it)
             }.apply {
                 addView(appIcon(app), 0, LinearLayout.LayoutParams(ui.dp(ICON_DP), ui.dp(ICON_DP)).apply { marginStart = ui.dp(16) })
                 getChildAt(1).setPadding(ui.dp(12), ui.dp(12), ui.dp(8), ui.dp(12))

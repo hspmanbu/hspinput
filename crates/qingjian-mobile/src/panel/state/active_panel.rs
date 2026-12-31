@@ -65,7 +65,7 @@ pub enum ActivePanel {
         tab: usize,
     },
 
-    /// 定制工具栏面板（已放工具顺序 + 全部工具勾选 + 恢复默认）。
+    /// 定制工具栏面板（已放工具顺序 + 拖动排序 + 全部工具勾选 + 恢复默认）。
     Toolbar {
         /// 正在编辑中的工具栏排列，点「完成」才提交保存。
         placed: Vec<ToolbarTool>,
@@ -75,6 +75,15 @@ pub enum ActivePanel {
 
         /// 最大可滚动偏移（像素）。
         max_scroll_y: f32,
+
+        /// 正在拖动的已放工具下标（未拖动为 `None`）。
+        dragging_idx: Option<usize>,
+
+        /// 拖动时的手指屏幕坐标 `(x, y)`。
+        drag_pos: (f32, f32),
+
+        /// 预计插入的目标下标（未拖动为 `None`）。
+        drop_idx: Option<usize>,
     },
 
     /// 剪贴板与常用语面板（页签 0 剪贴板支持左滑删除/展开拆词，页签 1 常用语支持分组/置顶/删除）。
@@ -186,6 +195,9 @@ impl ActivePanel {
             placed,
             scroll_y: 0.0,
             max_scroll_y: 0.0,
+            dragging_idx: None,
+            drag_pos: (0.0, 0.0),
+            drop_idx: None,
         }
     }
 

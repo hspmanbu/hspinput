@@ -72,16 +72,18 @@ class GameMode(private val context: Context, private val host: Host) : GameFrame
         outInsets.touchableRegion.set(touch)
     }
 
-    /** 横屏打字的应用记下来，游戏键盘设置页按它列出可勾的应用。 */
+    /** 横屏打字的应用记下来；若总开关开着且未被用户排除，则自动加入「用游戏键盘的应用」并启用。 */
     fun rememberLandscapeApp(packageName: String?) {
         if (packageName == null || packageName == context.packageName) return
         if (context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return
-        if (GameKeyboard.seen(context).any { it.packageName == packageName }) return
-        val label = runCatching {
-            val manager = context.packageManager
-            manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
-        }.getOrDefault(packageName)
-        host.writeSettings { GameKeyboard.remember(context, GameKeyboard.SeenApp(packageName, label)) }
+        if (GameKeyboard.seen(context).none { it.packageName == packageName }) {
+            val label = runCatching {
+                val manager = context.packageManager
+                manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+            }.getOrDefault(packageName)
+            host.writeSettings { GameKeyboard.remember(context, GameKeyboard.SeenApp(packageName, label)) }
+        }
+        host.writeSettings { GameKeyboard.autoEnableIfLandscape(context, packageName) }
     }
 
     /** 给当前应用开或关游戏键盘；开的时候总开关关着就一起打开。横屏马上换，竖屏提示横过来才换。 */
@@ -90,6 +92,7 @@ class GameMode(private val context: Context, private val host: Host) : GameFrame
         val on = enabledHere != true
         host.writeSettings {
             GameKeyboard.setApp(context, app, on)
+            GameKeyboard.setExcluded(context, app, !on)
             if (on) Settings.preferences(context).edit().putBoolean(GameKeyboard.KEY_ENABLED, true).commit()
         }
         host.rebuild()
@@ -112,10 +115,13 @@ class GameMode(private val context: Context, private val host: Host) : GameFrame
         frame?.setTransparency(next)
     }
 
-    /** 拖动栏的键盘按钮：这个应用不再用游戏键盘，马上换回普通键盘（横屏照系统进全屏编辑）。 */
+    /** 拖动栏的键盘按钮：这个应用不再用游戏键盘并加入排除列表，避免横屏再次自动启用。 */
     override fun onGameNormalKeyboard() {
         val game = packageName ?: return
-        host.writeSettings { GameKeyboard.setApp(context, game, on = false) }
+        host.writeSettings {
+            GameKeyboard.setApp(context, game, on = false)
+            GameKeyboard.setExcluded(context, game, excluded = true)
+        }
         host.rebuild()
         host.toast(context.getString(R.string.game_switched_off))
     }

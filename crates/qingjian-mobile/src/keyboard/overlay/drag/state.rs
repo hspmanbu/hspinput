@@ -23,6 +23,9 @@ pub(in crate::keyboard) struct PanelDrag {
     pub(in crate::keyboard) phrase_group_scroll: bool,
     /// 目录面板网格横向滑动切分类。
     pub(in crate::keyboard) catalog_swiping: bool,
+    /// 定制工具栏拖动排序的起点下标与是否已进入拖动排序态。
+    pub(in crate::keyboard) toolbar_drag_idx: Option<usize>,
+    pub(in crate::keyboard) toolbar_reordering: bool,
     /// 上一次采样位置、时间戳与平滑滚动速度（px/s，正值表示 scroll 增大）。
     pub(in crate::keyboard) last_axis_pos: f32,
     pub(in crate::keyboard) last_ms: u64,

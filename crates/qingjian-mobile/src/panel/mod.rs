@@ -57,6 +57,7 @@ pub use symbol_list::{
 };
 #[cfg(test)]
 pub use toolbar::toolbar_buttons;
+pub use toolbar::editor::{toolbar_drop_index_at, toolbar_placed_cell_at};
 pub use toolbar::{
     ToolbarAction, ToolbarTool, expand_button_rect, resize_done_rect, toolbar_buttons_for,
     toolbar_card_rect, toolbar_middle_range,

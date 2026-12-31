@@ -10,7 +10,7 @@ use crate::keyboard::overlay::feedback::PanelFeedback;
 use crate::keyboard::update_scroll_velocity;
 use crate::panel::{
     ActivePanel, catalog_step_category, catalog_tabs_max_scroll, nearest_piece_chip,
-    phrase_group_max_scroll,
+    phrase_group_max_scroll, toolbar_drop_index_at,
 };
 
 impl MobileKeyboard {
@@ -35,6 +35,38 @@ impl MobileKeyboard {
             }
 
             // 0) 符号/表情面板分类页签栏横/竖拖动
+            if let Some(drag_idx) = drag.toolbar_drag_idx {
+                if !drag.toolbar_reordering && dx.hypot(dy) >= slop {
+                    drag.toolbar_reordering = true;
+                    drag.dragged = true;
+                    fb.haptic = true;
+                }
+                if drag.toolbar_reordering {
+                    let (placed_len, scroll_y) = match &self.panel {
+                        ActivePanel::Toolbar {
+                            placed, scroll_y, ..
+                        } => (placed.len(), *scroll_y),
+                        _ => (0, 0.0),
+                    };
+                    let drop =
+                        toolbar_drop_index_at(&self.layout, placed_len, scroll_y, event.x, event.y);
+                    if let ActivePanel::Toolbar {
+                        dragging_idx,
+                        drag_pos,
+                        drop_idx,
+                        ..
+                    } = &mut self.panel
+                    {
+                        *dragging_idx = Some(drag_idx);
+                        *drag_pos = (event.x, event.y);
+                        *drop_idx = drop;
+                        fb.needs_render = true;
+                    }
+                    self.panel_drag = Some(drag);
+                    return true;
+                }
+            }
+
             if let Some(vertical) = drag.tab_scroll_axis {
                 let axis_pos = if vertical { event.y } else { event.x };
                 update_scroll_velocity(
