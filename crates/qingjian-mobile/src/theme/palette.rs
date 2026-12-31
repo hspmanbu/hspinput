@@ -5,11 +5,11 @@ use std::path::Path;
 use bamboo_slip::Color;
 use qingjian_render::{KeyboardColors, Theme};
 
-/// 缺省键帽圆角（逻辑点，与 Android `KeyboardMetrics` 保持一致）。
-const DEFAULT_KEY_RADIUS_PT: f32 = 7.0;
+/// 缺省键帽圆角（逻辑点，柔和现代圆角）。
+const DEFAULT_KEY_RADIUS_PT: f32 = 8.0;
 
 /// 缺省气泡与工具栏卡片圆角（逻辑点）。
-const DEFAULT_PANEL_RADIUS_PT: f32 = 14.0;
+const DEFAULT_PANEL_RADIUS_PT: f32 = 16.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MobilePalette {

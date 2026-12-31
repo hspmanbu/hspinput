@@ -24,7 +24,7 @@ class Toolbar(
     private val tools: List<ToolbarTool>,
 ) {
     private val logo = context.getDrawable(R.drawable.ic_brand)
-    val edgeWidth = 62f * density
+    val edgeWidth = 50f * density
     private val logoSlot = edgeWidth
     private val hideSlot = edgeWidth
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG)

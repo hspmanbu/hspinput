@@ -18,8 +18,8 @@ use crate::layout::half_of_full;
 use crate::session::InputLanguage;
 use bamboo_slip::DirtyRect;
 
-/// 候选条逻辑高度（点），与安卓候选条的 62dp 同值。
-pub const STRIP_HEIGHT_PT: f32 = 62.0;
+/// 候选条逻辑高度（点），与安卓候选条的 50dp 同值（更紧凑现代）。
+pub const STRIP_HEIGHT_PT: f32 = 50.0;
 
 /// 每一行的标准宽度单位（与安卓 `KeyboardLayout.UNITS_PER_ROW` 同值）。
 pub(in crate::layout) const UNITS_PER_ROW: f32 = 10.0;
@@ -33,16 +33,16 @@ pub(in crate::layout) const SIDE_ROWS: usize = 3;
 /// 左侧栏一屏可见条目数（与安卓 `SideColumn.VISIBLE_ITEMS = 4f` 同值）。
 pub(in crate::layout) const SIDE_VISIBLE_ITEMS: f32 = 4.0;
 
-/// 键盘区边缘与键间距（逻辑点）。
-pub(in crate::layout) const EDGE_PT: f32 = 2.0;
+/// 键盘区边缘与键间距（逻辑点，优化为舒展现代紧凑比例）。
+pub(in crate::layout) const EDGE_PT: f32 = 4.0;
 
-pub(in crate::layout) const GAP_X_PT: f32 = 2.5;
+pub(in crate::layout) const GAP_X_PT: f32 = 4.0;
 
-pub(in crate::layout) const GAP_Y_PT: f32 = 4.0;
+pub(in crate::layout) const GAP_Y_PT: f32 = 6.5;
 
-pub(in crate::layout) const TOP_PADDING_PT: f32 = 4.0;
+pub(in crate::layout) const TOP_PADDING_PT: f32 = 5.5;
 
-pub(in crate::layout) const BOTTOM_PADDING_PT: f32 = 4.0;
+pub(in crate::layout) const BOTTOM_PADDING_PT: f32 = 5.0;
 
 #[derive(Debug, Clone)]
 pub struct KeyboardLayout {

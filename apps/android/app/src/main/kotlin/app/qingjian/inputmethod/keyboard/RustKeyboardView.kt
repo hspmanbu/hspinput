@@ -670,8 +670,8 @@ class RustKeyboardView(
         fun reloadAll() = live.toList().forEach(RustKeyboardView::reloadHandle)
 
         private const val DEFAULT_RETURN_LABEL = ""
-        const val STRIP_HEIGHT_DP = 62f
-        const val TOOLBAR_EDGE_DP = 62f
+        const val STRIP_HEIGHT_DP = 50f
+        const val TOOLBAR_EDGE_DP = 50f
         const val ROW_HEIGHT_DP = 54f
         const val HUD_HEIGHT_DP = 16f
         const val PREDICTION_POLL_MS = 100L

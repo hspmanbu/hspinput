@@ -346,77 +346,58 @@ pub fn draw_brand_logo(canvas: &mut Canvas, cx: f32, cy: f32, size_px: f32) {
     let top = cy - size_px * 0.5;
     let unit = size_px / 1024.0;
 
-    // 1. 竹青圆角底（16..1008, radius 220）
+    // 1. H输入 青绿圆角底（#0D9488）
     canvas.fill_round_rect(
         left + 16.0 * unit,
         top + 16.0 * unit,
         992.0 * unit,
         992.0 * unit,
         220.0 * unit,
-        Color::rgb(0x33, 0x6F, 0x33),
+        Color::rgb(0x0D, 0x94, 0x88),
     );
-
-    // 2. 内部隶意「青」子变换：scale(0.92) + translate(46.5, 23.5)
-    let group_scale = 0.92 * unit;
-    let group_tx = left + 46.5 * unit;
-    let group_ty = top + 23.5 * unit;
-    let xf = Transform::from_scale(group_scale, group_scale).post_translate(group_tx, group_ty);
-    let white = Color::rgb(0xFF, 0xFF, 0xFF);
-
-    let stroke_white = |canvas: &mut Canvas, pb: PathBuilder, width: f32| {
-        if let Some(path) = pb.finish().and_then(|p| p.transform(xf)) {
-            canvas.stroke_path_round(&path, width * group_scale, white);
-        }
-    };
-
-    // 竖 M512 214 V470 (w=60)
-    let mut pb = PathBuilder::new();
-    pb.move_to(512.0, 214.0);
-    pb.line_to(512.0, 470.0);
-    stroke_white(canvas, pb, 60.0);
-
-    // 上两横 (w=56)
-    let mut pb = PathBuilder::new();
-    pb.move_to(408.0, 300.0);
-    pb.line_to(616.0, 300.0);
-    pb.move_to(366.0, 384.0);
-    pb.line_to(658.0, 384.0);
-    stroke_white(canvas, pb, 56.0);
-
-    // 下「月」外框 (w=60)
-    let mut pb = PathBuilder::new();
-    pb.move_to(382.0, 556.0);
-    pb.line_to(382.0, 736.0);
-    pb.quad_to(382.0, 802.0, 322.0, 818.0);
-    pb.move_to(382.0, 556.0);
-    pb.line_to(642.0, 556.0);
-    pb.line_to(642.0, 772.0);
-    pb.quad_to(642.0, 812.0, 596.0, 812.0);
-    stroke_white(canvas, pb, 60.0);
-
-    // 下「月」两横 (w=50)
-    let mut pb = PathBuilder::new();
-    pb.move_to(382.0, 640.0);
-    pb.line_to(642.0, 640.0);
-    pb.move_to(382.0, 724.0);
-    pb.line_to(642.0, 724.0);
-    stroke_white(canvas, pb, 50.0);
-
-    // 嫩绿竹叶横画 + 左端圆点（#A9D98B）
-    let bamboo_light = Color::rgb(0xA9, 0xD9, 0x8B);
-    let mut pb = PathBuilder::new();
-    pb.move_to(262.0, 440.9);
-    pb.line_to(578.9, 444.4);
-    pb.cubic_to(654.6, 444.4, 715.8, 428.1, 778.1, 387.3);
-    pb.cubic_to(790.9, 381.5, 797.9, 393.1, 788.6, 404.8);
-    pb.cubic_to(753.6, 452.5, 710.0, 507.3, 631.3, 506.1);
-    pb.cubic_to(584.8, 504.9, 549.8, 499.1, 514.9, 499.1);
-    pb.line_to(262.0, 499.1);
-    pb.close();
-    circle(&mut pb, 264.35, 471.2, 31.45);
-    if let Some(path) = pb.finish().and_then(|p| p.transform(xf)) {
-        canvas.fill_path(&path, bamboo_light, BlendMode::SourceOver);
-    }
+    // 2. 键帽底座阴影（#063F3B）
+    canvas.fill_round_rect(
+        left + 144.0 * unit,
+        top + 168.0 * unit,
+        736.0 * unit,
+        728.0 * unit,
+        168.0 * unit,
+        Color::rgb(0x06, 0x3F, 0x3B),
+    );
+    // 3. 键帽顶面（#1FA99B）
+    canvas.fill_round_rect(
+        left + 144.0 * unit,
+        top + 128.0 * unit,
+        736.0 * unit,
+        712.0 * unit,
+        168.0 * unit,
+        Color::rgb(0x1F, 0xA9, 0x9B),
+    );
+    // 4. 极简几何 H：薄荷横梁 + 纯白双竖柱
+    canvas.fill_round_rect(
+        left + 356.0 * unit,
+        top + 432.0 * unit,
+        312.0 * unit,
+        104.0 * unit,
+        16.0 * unit,
+        Color::rgb(0x99, 0xF6, 0xE4),
+    );
+    canvas.fill_round_rect(
+        left + 304.0 * unit,
+        top + 272.0 * unit,
+        112.0 * unit,
+        424.0 * unit,
+        52.0 * unit,
+        Color::rgb(0xFF, 0xFF, 0xFF),
+    );
+    canvas.fill_round_rect(
+        left + 608.0 * unit,
+        top + 272.0 * unit,
+        112.0 * unit,
+        424.0 * unit,
+        52.0 * unit,
+        Color::rgb(0xFF, 0xFF, 0xFF),
+    );
 }
 
 /// 绘制实心圆（像素坐标）。

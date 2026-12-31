@@ -18,7 +18,7 @@ pub(in crate::panel) mod editor;
 pub const EXPAND_BUTTON_PT: f32 = 46.0;
 
 /// 工具栏左右固定区宽度（点）。
-pub const TOOLBAR_EDGE_PT: f32 = 62.0;
+pub const TOOLBAR_EDGE_PT: f32 = 50.0;
 
 /// 工具栏中间区一屏最多同时展示的槽位数（与安卓 `Toolbar.VISIBLE_SLOTS = 5` 同值）。
 pub const TOOLBAR_VISIBLE_SLOTS: usize = 5;

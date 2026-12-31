@@ -120,7 +120,7 @@ fn ffi_ios_apis_and_haptic_flags() {
         // 2) 敲 'n' 后通过 qj_mobile_preedit 读到非空拼音，且 qj_mobile_settle 收尾出 CommitText
         let _ = qj_mobile_render(handle);
         let n_x = 390.0 * 0.62 * 3.0;
-        let n_y = (62.0 * 1.15 + 54.0 * 2.5) * 3.0;
+        let n_y = (50.0 * 1.15 + 54.5 * 2.5) * 3.0;
         let down = qj_mobile_touch(handle, 1, QjTouchPhase::Down as u8, n_x, n_y, 100);
         assert_ne!(
             down.haptic & QJ_HAPTIC_TAP,
@@ -139,7 +139,7 @@ fn ffi_ios_apis_and_haptic_flags() {
 
         // 3) 空格长按进入光标模式应带 QJ_HAPTIC_HOLD 位
         let sp_x = 390.0 * 0.50 * 3.0;
-        let sp_y = (62.0 * 1.15 + 54.0 * 3.5) * 3.0;
+        let sp_y = (50.0 * 1.15 + 54.5 * 3.5) * 3.0;
         let _ = qj_mobile_touch(handle, 2, QjTouchPhase::Down as u8, sp_x, sp_y, 200);
         let hold = qj_mobile_tick(handle, 650);
         assert_ne!(
