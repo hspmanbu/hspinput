@@ -87,7 +87,9 @@ pub fn runtime_present() -> bool {
             .ok()
             .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
             .is_some_and(|d| {
-                d.join("sherpa-onnx").join("sherpa-onnx-c-api.dll").is_file()
+                d.join("sherpa-onnx")
+                    .join("sherpa-onnx-c-api.dll")
+                    .is_file()
                     || d.join("sherpa-onnx-c-api.dll").is_file()
             })
     }
