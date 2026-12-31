@@ -33,16 +33,16 @@ pub(in crate::layout) const SIDE_ROWS: usize = 3;
 /// 左侧栏一屏可见条目数（与安卓 `SideColumn.VISIBLE_ITEMS = 4f` 同值）。
 pub(in crate::layout) const SIDE_VISIBLE_ITEMS: f32 = 4.0;
 
-/// 键盘区边缘与键间距（逻辑点，优化为舒展现代紧凑比例）。
-pub(in crate::layout) const EDGE_PT: f32 = 4.0;
+/// 键盘区边缘与键间距（逻辑点；注意 `GAP_X_PT` 在排版时为单侧留白，两键实际水平间距为 `2 * GAP_X_PT`）。
+pub(in crate::layout) const EDGE_PT: f32 = 2.5;
 
-pub(in crate::layout) const GAP_X_PT: f32 = 4.0;
+pub(in crate::layout) const GAP_X_PT: f32 = 2.6;
 
-pub(in crate::layout) const GAP_Y_PT: f32 = 6.5;
+pub(in crate::layout) const GAP_Y_PT: f32 = 5.5;
 
-pub(in crate::layout) const TOP_PADDING_PT: f32 = 5.5;
+pub(in crate::layout) const TOP_PADDING_PT: f32 = 5.0;
 
-pub(in crate::layout) const BOTTOM_PADDING_PT: f32 = 5.0;
+pub(in crate::layout) const BOTTOM_PADDING_PT: f32 = 4.5;
 
 #[derive(Debug, Clone)]
 pub struct KeyboardLayout {
