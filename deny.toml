@@ -29,6 +29,8 @@ ignore = [
     # async-openai → eventsource-stream 0.2.3：流式回应以 BOM 开头时 panic，上游没有修复版。
     # 我们的请求都不用流式，走不到这段解析；上游发修复版或 async-openai 换掉它之后删。
     "RUSTSEC-2026-0733",
+    # zbus 6.11.0 D-Bus 服务端死锁（仅被未启用的 qingjian-linux-ibus 依赖，Windows 与 Android 产物不包含）。
+    "RUSTSEC-2026-0752",
 ]
 # yanked 版本意味着作者主动撤回（通常是严重缺陷或误发）。默认只是 warn，
 # 而 warn 不会让这一步失败，等于没查：这里设成 deny。
