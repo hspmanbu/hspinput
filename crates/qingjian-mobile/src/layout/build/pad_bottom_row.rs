@@ -10,7 +10,7 @@ pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec
     let globe_w = if metrics.needs_globe_key { 1.05 } else { 0.0 };
     let lang_w = if metrics.needs_globe_key { 1.30 } else { 1.45 };
     let return_w = if metrics.needs_globe_key { 1.90 } else { 1.95 };
-    let space_w = (10.0 - sym_w - num_w - globe_w - lang_w - return_w).max(2.6);
+    let space_w = (10.0f32 - sym_w - num_w - globe_w - lang_w - return_w).max(2.6);
 
     row.push(KeySpec::simple(
         "符",
