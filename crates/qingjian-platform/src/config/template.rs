@@ -364,8 +364,8 @@ custom_off = []
     template_apps!(),
     r#"
 [dictionaries]
-# 随包的领域词库（现在只有成语 idioms），列在这里的才加载；别的领域词库在偏好设置「词库 → 下载」里装
-domains = ["idioms"]
+# 随包的领域词库（默认开启成语 idioms 与精选雾凇现代常用词 modern），列在这里的才加载；别的领域词库在偏好设置「词库 → 下载」里装
+domains = ["idioms", "modern"]
 # 随包基础词库：false 时只出单字，词全靠导入、下载的词库
 base = true
 # 要关掉的词库：自己导入、下载的，按文件名（不含扩展名）

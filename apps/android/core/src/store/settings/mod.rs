@@ -90,7 +90,7 @@ mod tests {
         );
         assert_eq!(choices.default_traditional_variant, "taiwan");
         assert_eq!(choices.default_learning_language, "en");
-        assert_eq!(choices.default_domains, ["idioms"]);
+        assert_eq!(choices.default_domains, ["idioms", "modern"]);
         assert_eq!(choices.clipboard_limits, [100, 500, 1000, 5000]);
         assert!(
             choices

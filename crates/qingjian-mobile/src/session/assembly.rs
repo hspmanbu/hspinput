@@ -104,7 +104,7 @@ pub fn assemble_mobile_engine(
         engine = engine.with_emoji(table);
     }
 
-    if let Some(files) = LanguageModelFiles::find_lite(data_dir) {
+    if let Some(files) = LanguageModelFiles::find(data_dir) {
         let lm_start = Instant::now();
         match files.load() {
             Ok(model) => {

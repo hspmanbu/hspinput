@@ -97,9 +97,9 @@ pub struct SearchLimits {
 
 impl SearchLimits {
     pub const DEFAULT: Self = Self {
-        span_candidates: 6,
-        abbreviated_span_candidates: 20,
-        beam_width: 8,
+        span_candidates: 8,
+        abbreviated_span_candidates: 24,
+        beam_width: 10,
     };
 }
 

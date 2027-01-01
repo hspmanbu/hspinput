@@ -44,7 +44,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tools/release/data-fetch.sh --platform windows
-          ls -la data/generated
+          python tools/release/modern-dict-build.py
+          ls -la data/generated data/generated/dicts
 
       - name: Download sherpa-onnx Windows x64 runtime DLLs
         shell: pwsh
@@ -135,7 +136,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tools/release/data-fetch.sh --platform android
-          ls -la data/generated
+          python3 tools/release/modern-dict-build.py
+          ls -la data/generated data/generated/dicts
 
       - name: Download sherpa-onnx Android runtime AAR
         run: |

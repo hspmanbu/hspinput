@@ -10,8 +10,8 @@ use crate::nine_key::{self, Lattice};
 use crate::ranking::FUZZY_PENALTY;
 use crate::sentence::{self, Conversion, LatticeEdge, SearchInput, SentenceWord};
 
-/// 九宫格统一 DAG 的束宽：多读法与多边界汇在同一字节偏移上，略宽于全拼的 8 让竞争切法留得住。
-const LATTICE_BEAM_WIDTH: usize = 16;
+/// 九宫格统一 DAG 的束宽：多读法与多边界汇在同一字节偏移上，适度放宽至 20 让多音节竞争切法留得住。
+const LATTICE_BEAM_WIDTH: usize = 20;
 
 impl Engine {
     /// 整句：在字节偏移 DAG 上做一次统一 Viterbi；规则同全拼（至少两个音节、路径不止一个词、没有占位音节）。

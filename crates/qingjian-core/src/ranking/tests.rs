@@ -727,3 +727,25 @@ fn a_chosen_word_counts_toward_the_seventh_place() {
     );
     assert_eq!(items[EXACT_WHOLE_WORDS_BEFORE_SINGLE_CHARS].hit.text, "据");
 }
+
+#[test]
+fn high_frequency_secondary_word_enters_first_tier_while_low_frequency_stays_demoted() {
+    let high = Scored {
+        hit: Match {
+            secondary: true,
+            ..hit("打卡", "", SECONDARY_PROMOTE_FREQ, true)
+        },
+        ..candidate("打卡", 4, true)
+    };
+    let low = Scored {
+        hit: Match {
+            secondary: true,
+            ..hit("咋嫩", "", SECONDARY_PROMOTE_FREQ - 1, true)
+        },
+        ..candidate("咋嫩", 4, true)
+    };
+    assert!(!high.is_demoted_secondary());
+    assert!(low.is_demoted_secondary());
+    assert_eq!((high.preselect_key() >> 98) & 1, 1);
+    assert_eq!((low.preselect_key() >> 98) & 1, 0);
+}

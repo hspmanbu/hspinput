@@ -58,7 +58,7 @@ pub fn assemble(data_dir: &Path, user_dir: &Path) -> Result<Engine, AndroidError
         engine.load_misreadings(&misreadings);
     }
     engine.set_char_tables(data_dir.join("chars"));
-    if let Some(files) = LanguageModelFiles::find_lite(data_dir) {
+    if let Some(files) = LanguageModelFiles::find(data_dir) {
         let started = Instant::now();
         match files.load() {
             Ok(model) => {

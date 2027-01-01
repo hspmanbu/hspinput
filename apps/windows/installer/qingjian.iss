@@ -90,6 +90,7 @@ Source: "{#Repo}\data\generated\reigns.tsv";            DestDir: "{app}\data\gen
 Source: "{#Repo}\data\generated\misreadings.tsv";       DestDir: "{app}\data\generated"; Flags: ignoreversion
 Source: "{#Repo}\data\generated\chars\*.tsv";          DestDir: "{app}\data\generated\chars"; Flags: ignoreversion
 Source: "{#Repo}\data\generated\dicts\idioms.qj";        DestDir: "{app}\data\generated\dicts"; Flags: ignoreversion
+Source: "{#Repo}\data\generated\dicts\modern.qj";        DestDir: "{app}\data\generated\dicts"; Flags: ignoreversion
 Source: "{#Repo}\data\generated\dicts\general.qj";       DestDir: "{app}\data\generated\dicts"; Flags: ignoreversion
 ; 本地整句模型不随包：含章·通变与知意都在设置的「实验功能」里下载到用户目录 %APPDATA%\hspinput\models
 ; —— 随 git 的资源 ——

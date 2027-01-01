@@ -56,11 +56,21 @@ pub type SortKey<'a> = (
     &'a str,
 );
 
+/// 补充词库（`dicts/general.qj`）中词频达到此门槛的现代常用词，不再因 `secondary` 标记在九键预选或排序中被降档挤出；
+/// 低频生僻片段（如 `咋嫩` 65）仍维持低一档，不挡住常用词的敲错纠正。
+pub const SECONDARY_PROMOTE_FREQ: u32 = 500;
+
 impl<'a> Scored<'a> {
-    /// 排在第一档的精确命中：补充词库的精确命中不算，与主词库的敲错纠正、前缀词一起按打分比，
-    /// 否则一百多万条里总有个片段读音正好对上，`zanen` 的 咱们 就被 咋嫩 压在后面。
+    /// 是否属于应降档处理的补充词库低频条（高频现代词放行，避免在九键或排序中被大量低频主词条挤掉）。
+    pub(crate) fn is_demoted_secondary(&self) -> bool {
+        self.hit.secondary && self.hit.frequency < SECONDARY_PROMOTE_FREQ
+    }
+
+    /// 排在第一档的精确命中：补充词库的低频精确命中不算，与主词库的敲错纠正、前缀词一起按打分比，
+    /// 否则一百多万条里总有个生僻片段读音正好对上，`zanen` 的 咱们 就被 咋嫩 压在后面；
+    /// 词频达到 [`SECONDARY_PROMOTE_FREQ`] 的高频现代词则归入第一档，避免在九键预选阶段被大量低频主词条挤出。
     fn first_tier(&self) -> bool {
-        self.hit.exact && !self.hit.secondary
+        self.hit.exact && !self.is_demoted_secondary()
     }
 
     /// 命中不是敲的原样（模糊音或敲错变体）。

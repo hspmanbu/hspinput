@@ -41,6 +41,8 @@ python (Join-Path $Repo 'tools\release\models-fetch.py') --platform windows
 if ($LASTEXITCODE -ne 0) { throw "取随包模型失败（退出码 $LASTEXITCODE）" }
 python (Join-Path $Repo 'tools\release\dicts-fetch.py')
 if ($LASTEXITCODE -ne 0) { throw "取随包词库失败（退出码 $LASTEXITCODE）" }
+python (Join-Path $Repo 'tools\release\modern-dict-build.py')
+if ($LASTEXITCODE -ne 0) { throw "构建现代常用词库失败（退出码 $LASTEXITCODE）" }
 $data = @(
     'data\generated\dict.qj',
     'data\generated\zhangju-full.qjm',
@@ -52,6 +54,7 @@ $data = @(
     'data\generated\misreadings.tsv',
     'data\generated\chars\*.tsv',
     'data\generated\dicts\idioms.qj',
+    'data\generated\dicts\modern.qj',
     'data\generated\dicts\general.qj'
 )
 $absent = @($data | Where-Object { -not (Test-Path (Join-Path $Repo $_)) })

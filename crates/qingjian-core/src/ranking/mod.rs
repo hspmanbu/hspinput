@@ -26,7 +26,7 @@ mod split_proximity;
 use std::collections::HashSet;
 
 pub use first_page::{FIRST_SINGLE_CHAR_BY, insert_circled_number, keep_single_char_on_first_page};
-pub use scored::{PreselectKey, Scored, SortKey};
+pub use scored::{PreselectKey, SECONDARY_PROMOTE_FREQ, Scored, SortKey};
 pub use single_chars::keep_only_single_chars;
 pub use split_proximity::SplitProximity;
 
@@ -286,8 +286,10 @@ pub fn arrange(
         }
     }
     let late = guesses.split_off(guesses.len().min(COMPLETIONS_BEFORE_PREFIXES));
-    // 补充词库：盖住整段的（rizhi 的 日职、日制）跟在主词库的整词后面照样占名额，前缀词多半凑不成话（你邮、泥涌），排最后
-    let movable = |(item, kept): &(Scored<'_>, bool)| several && !kept && item.hit.secondary;
+    // 补充词库低频条：盖住整段的（rizhi 的 日职、日制）跟在主词库的整词后面照样占名额，前缀词多半凑不成话（你邮、泥涌），排最后；
+    // 高频现代词（`!is_demoted_secondary()`）与主词库同档参与竞争，避免被挤出第一页
+    let movable =
+        |(item, kept): &(Scored<'_>, bool)| several && !kept && item.is_demoted_secondary();
     let (whole_secondary, mut words): (Vec<_>, Vec<_>) = words.into_iter().partition(movable);
     let (secondary, prefixes): (Vec<_>, Vec<_>) = prefixes.into_iter().partition(movable);
     words.extend(whole_secondary);
@@ -300,7 +302,7 @@ pub fn arrange(
     };
     let exact_homophone = |item: &Scored<'_>| {
         !item.split
-            && !item.hit.secondary
+            && !item.is_demoted_secondary()
             && !item.altered()
             && item.coverage >= whole
             && item.hit.exact

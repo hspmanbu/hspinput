@@ -232,6 +232,22 @@ data class Settings(
         const val HEIGHT_MIN = 70
         const val HEIGHT_MAX = 150
 
+        /** 一次性迁移标记：为老版本升级用户自动开启新增的随包现代常用词库（modern）。 */
+        private const val KEY_MIGRATED_MODERN_DICT = "migrated_modern_dict_v1"
+
+        private fun loadDomains(prefs: SharedPreferences): Set<String> {
+            val saved = prefs.getStringSet(KEY_DOMAINS, null) ?: return SettingChoices.defaultDomains
+            if (!prefs.getBoolean(KEY_MIGRATED_MODERN_DICT, false)) {
+                val upgraded = saved.toMutableSet().apply { add("modern") }
+                prefs.edit()
+                    .putStringSet(KEY_DOMAINS, upgraded)
+                    .putBoolean(KEY_MIGRATED_MODERN_DICT, true)
+                    .apply()
+                return upgraded
+            }
+            return saved.toSet()
+        }
+
         fun preferences(context: Context): SharedPreferences =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -314,7 +330,7 @@ data class Settings(
                     emoji = prefs.getInt(KEY_EMOJI, SettingChoices.defaultEmoji),
                     kaomoji = prefs.getInt(KEY_KAOMOJI, SettingChoices.defaultKaomoji),
                     symbols = prefs.getInt(KEY_SYMBOLS, SettingChoices.defaultSymbols),
-                    domains = prefs.getStringSet(KEY_DOMAINS, null)?.toSet() ?: SettingChoices.defaultDomains,
+                    domains = loadDomains(prefs),
                     disabledDictionaries = prefs.getStringSet(KEY_DISABLED_DICTIONARIES, null).orEmpty().toSet(),
                     dictionariesStamp = prefs.getLong(KEY_DICTIONARIES_STAMP, 0),
                 ),

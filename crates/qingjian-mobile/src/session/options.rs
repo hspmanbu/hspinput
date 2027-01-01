@@ -217,5 +217,5 @@ fn default_one() -> u8 {
 }
 
 fn default_domains() -> Vec<String> {
-    vec!["idioms".to_owned()]
+    vec!["idioms".to_owned(), "modern".to_owned()]
 }

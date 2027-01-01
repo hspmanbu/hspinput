@@ -151,7 +151,9 @@ object WebdavSync {
                 runCatching { importSharedConfig(app, java.io.File(userDirPath, "config-shared.toml")) }
             }
             val msg = if (ok) {
-                "上次成功：上传 ${obj!!.optInt("uploaded")} / 下载 ${obj.optInt("downloaded")} / 跳过 ${obj.optInt("skipped")}"
+                val up = obj!!.optInt("uploaded")
+                val dn = obj.optInt("downloaded")
+                if (up == 0 && dn == 0) "已是最新" else "已同步 · 上传 $up / 下载 $dn"
             } else {
                 obj?.optString("error")?.ifBlank { "同步失败" } ?: "同步失败"
             }
