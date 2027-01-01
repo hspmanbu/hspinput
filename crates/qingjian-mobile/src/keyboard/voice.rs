@@ -16,9 +16,9 @@ impl MobileKeyboard {
         habit_synergy: bool,
         offer_corrections: bool,
     ) -> String {
-        let committed = self
-            .session
-            .commit_voice_with_synergy(text, habit_synergy, offer_corrections);
+        let committed =
+            self.session
+                .commit_voice_with_synergy(text, habit_synergy, offer_corrections);
         self.candidates_dirty = true;
         committed
     }

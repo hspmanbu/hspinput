@@ -128,7 +128,8 @@ impl Router {
         };
         self.voice_corrections.clear();
         self.status.hide_voice_corrections();
-        self.status.replace_voice_tail(vc.delete_tail_chars, vc.commit_text);
+        self.status
+            .replace_voice_tail(vc.delete_tail_chars, vc.commit_text);
 
         self.engine.apply_voice_correction(
             &vc.original,
@@ -159,7 +160,7 @@ impl Router {
             .iter()
             .map(|c| Candidate {
                 text: c.label.clone(),
-                kind: CandidateKind::Word,
+                kind: CandidateKind::Chinese,
                 syllables: Vec::new(),
                 reading: None,
                 translation: None,

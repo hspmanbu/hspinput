@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use qingjian_dictionary::SyllablePattern;
 use serde::{Deserialize, Serialize};
 
-use super::Engine;
+use super::{Engine, Learner};
 use super::commit::LastCommit;
 use super::input_log::InputSource;
 use crate::candidate::{Candidate, CandidateKind};
@@ -334,7 +334,7 @@ impl Engine {
             }
             let cand = Candidate {
                 text: replacement.to_owned(),
-                kind: CandidateKind::Word,
+                kind: CandidateKind::Chinese,
                 syllables: resolved_syls,
                 reading: None,
                 translation: None,
@@ -404,7 +404,11 @@ impl Engine {
             });
         }
         for list in index.values_mut() {
-            list.sort_by(|a, b| b.bonus.total_cmp(&a.bonus).then_with(|| a.word.cmp(&b.word)));
+            list.sort_by(|a, b| {
+                b.bonus
+                    .total_cmp(&a.bonus)
+                    .then_with(|| a.word.cmp(&b.word))
+            });
         }
         index
     }

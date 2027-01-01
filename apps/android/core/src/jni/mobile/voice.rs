@@ -149,7 +149,8 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_mobileExportVoi
     };
     let out_path = std::path::Path::new(&out);
     let ok = with_handle(handle, |h| {
-        h.keyboard.export_voice_hotwords(tokens.as_deref(), out_path)
+        h.keyboard
+            .export_voice_hotwords(tokens.as_deref(), out_path)
     })
     .unwrap_or(false);
     if ok { JNI_TRUE } else { JNI_FALSE }

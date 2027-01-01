@@ -66,6 +66,10 @@ impl Learner for MutedLearner {
         self.inner.weight(text)
     }
 
+    fn top_habit_words(&self, limit: usize) -> Vec<(String, u32)> {
+        self.inner.top_habit_words(limit)
+    }
+
     fn has_weights(&self) -> bool {
         self.inner.has_weights()
     }

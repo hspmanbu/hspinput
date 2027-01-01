@@ -35,7 +35,7 @@ use std::cmp::Reverse;
 
 pub use error::ParseError;
 pub use segmentation::{Segmentation, Syllable};
-pub use syllable::{INITIALS, MAX_SYLLABLE_LEN, RARE_SYLLABLES, SYLLABLES};
+pub use syllable::{INITIALS, MAX_SYLLABLE_LEN, RARE_SYLLABLES, SYLLABLES, ZERO_INITIALS};
 pub(crate) use trie::SyllableTrie;
 
 use syllable::{initial_lengths, zero_initial_syllables};

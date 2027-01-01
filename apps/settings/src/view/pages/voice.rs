@@ -26,7 +26,9 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
             ui,
             page,
             "启用离线语音入口",
-            Some("点击悬浮状态条或打字小猫底部的「语」话筒格开始录音，支持实时流式上屏，再点一次结束"),
+            Some(
+                "点击悬浮状态条或打字小猫底部的「语」话筒格开始录音，支持实时流式上屏，再点一次结束",
+            ),
             ("voice", "enabled"),
             cfg.enabled,
             false,
@@ -44,7 +46,9 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
             ui,
             page,
             "语音后同音候选纠错条",
-            Some("存在可疑同音词或自动纠偏时在光标处弹出 1–5 项纠错，支持鼠标点击或按数字键 1–5 替换并反哺学习"),
+            Some(
+                "存在可疑同音词或自动纠偏时在光标处弹出 1–5 项纠错，支持鼠标点击或按数字键 1–5 替换并反哺学习",
+            ),
             ("voice", "post_correction_bar"),
             cfg.post_correction_bar,
             false,
