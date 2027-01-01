@@ -490,6 +490,10 @@
     <string name="voice_model_repo">仓库地址</string>
     <string name="voice_model_token">下载口令（选填）</string>
     <string name="voice_model_preset">模型组合</string>
+    <string name="voice_habit_synergy_title">联动个人词库与输入习惯</string>
+    <string name="voice_habit_synergy_note">解码热词偏置（Zipformer）与识别后同音习惯纠偏（全模型通用）</string>
+    <string name="voice_post_correction_title">语音后同音候选纠错条</string>
+    <string name="voice_post_correction_note">存在可疑同音词或自动纠偏时在候选栏显示纠错项，点选替换并记入习惯</string>
     <string name="export_short_note">学过的词、生词本、统计和常用语打包成一个 zip，不含剪贴板和导入的词库</string>
     <string name="logs_export_short_note">日志、设置和机型信息打包成一个文件，反馈问题时附上；不含密钥</string>
     <string name="key_cleared">已清除密钥</string>

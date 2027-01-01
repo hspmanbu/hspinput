@@ -21,15 +21,35 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
     let mut out = Vec::new();
     out.push(section_title(ui, theme, "离线语音识别（多模型预设）")?);
 
-    let mut rows = vec![toggle_info(
-        ui,
-        page,
-        "启用离线语音入口",
-        Some("点击悬浮状态条或打字小猫底部的「语」话筒格开始录音，支持实时流式上屏，再点一次结束"),
-        ("voice", "enabled"),
-        cfg.enabled,
-        false,
-    )?];
+    let mut rows = vec![
+        toggle_info(
+            ui,
+            page,
+            "启用离线语音入口",
+            Some("点击悬浮状态条或打字小猫底部的「语」话筒格开始录音，支持实时流式上屏，再点一次结束"),
+            ("voice", "enabled"),
+            cfg.enabled,
+            false,
+        )?,
+        toggle_info(
+            ui,
+            page,
+            "联动个人词库与输入习惯",
+            Some("Zipformer 解码期热词偏置 + 全模型识别后同音习惯纠偏（与 WebDAV 习惯互通）"),
+            ("voice", "habit_synergy"),
+            cfg.habit_synergy,
+            false,
+        )?,
+        toggle_info(
+            ui,
+            page,
+            "语音后同音候选纠错条",
+            Some("存在可疑同音词或自动纠偏时在光标处弹出 1–5 项纠错，支持鼠标点击或按数字键 1–5 替换并反哺学习"),
+            ("voice", "post_correction_bar"),
+            cfg.post_correction_bar,
+            false,
+        )?,
+    ];
 
     if let Some(edit) = page.settings.fields.get(&FieldId::VoiceModelRepo) {
         let input = TextField::new(edit)

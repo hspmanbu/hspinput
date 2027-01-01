@@ -161,6 +161,13 @@ impl PanelWindow {
         }
     }
 
+    /// 返回当前最佳输入光标矩形：实时前台光标 → 同窗最近 TSF 光标 → 鼠标位置兜底。
+    pub(super) fn best_caret_rect(&self) -> RECT {
+        foreground_caret_rect()
+            .or_else(|| self.cached_caret_for_foreground())
+            .unwrap_or_else(cursor_rect)
+    }
+
     /// 画一帧并显示。`anchor` 是光标矩形；没有时优先读取前台实时输入光标，其次用同窗最近 TSF 光标，最后兜底鼠标位置。
     pub(super) fn show(&self, frame: PanelFrame, anchor: Option<RECT>) {
         if let Some(rect) = anchor {

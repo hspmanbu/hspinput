@@ -178,6 +178,25 @@ impl StatusSink for UiHandle {
         self.post(UiCommand::ToggleVoice);
     }
 
+    fn commit_voice_text(&self, text: String) {
+        self.post(UiCommand::CommitVoiceText(text));
+    }
+
+    fn replace_voice_tail(&self, delete_chars: usize, text: String) {
+        self.post(UiCommand::ReplaceVoiceTail { delete_chars, text });
+    }
+
+    fn show_voice_corrections(&self, frame: Frame, count: usize) {
+        self.post(UiCommand::ShowVoiceCorrections {
+            frame: Box::new(frame),
+            count,
+        });
+    }
+
+    fn hide_voice_corrections(&self) {
+        self.post(UiCommand::HideVoiceCorrections);
+    }
+
     fn note_cat_key(&self, key: Option<char>, private: bool) {
         self.post(UiCommand::CatKey { key, private });
     }
@@ -256,13 +275,14 @@ fn run(
             None
         }
     };
-    let status = match StatusBar::new(on_status, painter.clone(), ime_activity) {
+    let status = match StatusBar::new(Arc::clone(&on_status), painter.clone(), ime_activity) {
         Ok(status) => Some(status),
         Err(error) => {
             tracing::error!(%error, "建悬浮状态条失败，将不显示状态条");
             None
         }
     };
+    let mut voice_hook: Option<voice::CorrectionKeyHook> = None;
     taskbar_icon::sync();
     if ready.send(Some(thread_id)).is_err() {
         return;
@@ -297,7 +317,15 @@ fn run(
         if msg.message == WM_WAKE {
             // 一次唤醒排空整个队列，保住 Hide→Show 的先后。
             while let Ok(command) = commands.try_recv() {
-                apply(&window, panel.as_ref(), status.as_ref(), &painter, command);
+                apply(
+                    &window,
+                    panel.as_ref(),
+                    status.as_ref(),
+                    &painter,
+                    &on_status,
+                    &mut voice_hook,
+                    command,
+                );
             }
             continue;
         }
@@ -313,10 +341,13 @@ fn apply(
     panel: Option<&PanelWindow>,
     status: Option<&StatusBar>,
     painter: &SharedPainter,
+    on_status: &StatusEvents,
+    voice_hook: &mut Option<voice::CorrectionKeyHook>,
     command: UiCommand,
 ) {
     match command {
         UiCommand::Show(payload) => {
+            *voice_hook = None;
             let (frame, mode, rect, key_hint) = *payload;
             let win_rect = to_win_rect(rect);
             if let Some(panel) = panel {
@@ -325,13 +356,17 @@ fn apply(
             window.set_content(&frame, mode, key_hint);
             window.show(win_rect);
         }
-        UiCommand::Hide => window.hide(),
+        UiCommand::Hide => {
+            *voice_hook = None;
+            window.hide();
+        }
         UiCommand::Menu(menu) => window.show_menu(menu),
         UiCommand::TranslationEditor { offset, current } => {
             candidate_editor::open(offset, &current)
         }
         UiCommand::MenuClose => window.close_menu(),
         UiCommand::PanelShow(payload) => {
+            *voice_hook = None;
             let (frame, rect) = *payload;
             if let Some(panel) = panel {
                 panel.show(frame, rect.map(to_win_rect));
@@ -358,10 +393,35 @@ fn apply(
             }
         }
         UiCommand::ToggleVoice => {
-            voice::toggle();
+            *voice_hook = None;
+            voice::toggle(Arc::clone(on_status));
             if let Some(status) = status {
                 status.redraw_if_visible();
             }
+        }
+        UiCommand::CommitVoiceText(text) => {
+            *voice_hook = None;
+            voice::commit_unicode(&text);
+        }
+        UiCommand::ReplaceVoiceTail { delete_chars, text } => {
+            *voice_hook = None;
+            voice::replace_tail_unicode(delete_chars, &text);
+        }
+        UiCommand::ShowVoiceCorrections { frame, count } => {
+            let fallback = RECT {
+                left: 200,
+                top: 200,
+                right: 202,
+                bottom: 222,
+            };
+            let caret = panel.map_or(fallback, PanelWindow::best_caret_rect);
+            window.set_content(&frame, Mode::default(), None);
+            window.show(caret);
+            *voice_hook = voice::CorrectionKeyHook::install(count, Arc::clone(on_status));
+        }
+        UiCommand::HideVoiceCorrections => {
+            *voice_hook = None;
+            window.hide();
         }
         UiCommand::Configure(settings) => {
             Painter::configure(painter, &settings);

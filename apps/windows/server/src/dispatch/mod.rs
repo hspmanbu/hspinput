@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use qingjian_core::candidate::arrows::Focus;
-use qingjian_core::{Engine, Grid, TelexComposer};
+use qingjian_core::{Engine, Grid, TelexComposer, VoiceCorrection};
 use qingjian_platform::logs::CompositionTrace;
 use qingjian_platform::protocol::{
     CaretEdit, ClientMessage, Frame, IndicatorState, InputSettings, ScreenRect, ServerMessage,
@@ -187,6 +187,9 @@ pub struct Router {
 
     /// 正在进行的这段组句的按键账；没在组句为 `None`。
     trace: Option<CompositionTrace>,
+
+    /// 当前弹出的第 3 层语音同音纠错候选列表（非空表示纠错条处于激活态）。
+    voice_corrections: Vec<VoiceCorrection>,
 }
 
 impl Router {
@@ -240,6 +243,7 @@ impl Router {
             surrounding_before: String::new(),
             rescore: RescoreState::default(),
             key_hint: KeyHintState::default(),
+            voice_corrections: Vec::new(),
         }
     }
 

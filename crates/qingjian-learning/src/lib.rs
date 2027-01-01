@@ -17,6 +17,7 @@ mod panel_usage;
 mod phrase_book;
 mod usage_stats;
 mod vocabulary_book;
+mod voice_corrections;
 
 pub use clipboard::{
     CLIPBOARD_FILE, CLIPBOARD_IMAGE_DIR, ClipboardEntry, ClipboardFileEntry, ClipboardHistory,
@@ -33,3 +34,4 @@ pub use panel_usage::{PANEL_USAGE_FILE, PanelUsage};
 pub use phrase_book::{DEFAULT_GROUP, MAX_CODE_CHARS, PHRASE_BOOK_FILE, Phrase, PhraseBook};
 pub use usage_stats::{USAGE_FILE, UsageStats, figures};
 pub use vocabulary_book::{VocabularyBook, VocabularyEntry};
+pub use voice_corrections::{VOICE_CORRECTIONS_FILE, VoiceCorrectionStore};

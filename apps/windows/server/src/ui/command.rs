@@ -31,6 +31,18 @@ pub(super) enum UiCommand {
     /// 切换离线语音录音状态并立即刷新状态条/小猫「语」格高亮。
     ToggleVoice,
 
+    /// 将第 2 层纠偏后的语音文本以 Unicode 注入当前焦点窗口。
+    CommitVoiceText(String),
+
+    /// 回删刚上屏语音尾部字符并补回替换文本（先卸载数字键钩子防自触发）。
+    ReplaceVoiceTail { delete_chars: usize, text: String },
+
+    /// 在光标附近弹出第 3 层语音同音纠错条（方案 B：支持鼠标点击 + 数字键 1–5 选词，Esc/他键自动收起）。
+    ShowVoiceCorrections { frame: Box<Frame>, count: usize },
+
+    /// 收起第 3 层语音同音纠错条并卸载键盘钩子。
+    HideVoiceCorrections,
+
     /// 换画法（渲染器 / 字体）。
     Configure(RenderSettings),
 

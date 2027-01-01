@@ -74,6 +74,7 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_webdavSyncNow<'
         let paths = WebdavPaths {
             config_shared: Some(base.join("config-shared.toml")),
             habits_archive: Some(habits_archive.clone()),
+            voice_corrections_tsv: Some(base.join(qingjian_learning::VOICE_CORRECTIONS_FILE)),
             phrases_tsv: Some(base.join("phrases.tsv")),
             blocked_tsv: Some(base.join("blocked-words.tsv")),
             chinese_gloss_tsv: Some(base.join("chinese-gloss.tsv")),

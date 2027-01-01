@@ -56,6 +56,7 @@ impl Router {
                 })
             }
             ClientMessage::Key { session, event } => {
+                self.dismiss_voice_corrections();
                 self.note_ime_activity();
                 Some(self.handle_key(session, event))
             }

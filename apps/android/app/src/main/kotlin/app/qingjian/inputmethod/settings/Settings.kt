@@ -248,6 +248,20 @@ data class Settings(
             return saved.toSet()
         }
 
+        /** 一次性迁移标记：为老版本升级用户自动开启零声母简写，让 ez → 儿子、aquan → 安全等首字母简拼生效。 */
+        private const val KEY_MIGRATED_ZERO_INITIAL = "migrated_zero_initial_v1"
+
+        private fun loadZeroInitialAbbreviation(prefs: SharedPreferences): Boolean {
+            if (!prefs.getBoolean(KEY_MIGRATED_ZERO_INITIAL, false)) {
+                prefs.edit()
+                    .putBoolean(KEY_ZERO_INITIAL_ABBREVIATION, true)
+                    .putBoolean(KEY_MIGRATED_ZERO_INITIAL, true)
+                    .apply()
+                return true
+            }
+            return prefs.getBoolean(KEY_ZERO_INITIAL_ABBREVIATION, true)
+        }
+
         fun preferences(context: Context): SharedPreferences =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -324,7 +338,7 @@ data class Settings(
                     holdSelections = prefs.getBoolean(KEY_HOLD_SELECTIONS, true),
                     spellingCorrection = prefs.getBoolean(KEY_SPELLING_CORRECTION, true),
                     misreadingCorrection = prefs.getBoolean(KEY_MISREADING_CORRECTION, true),
-                    zeroInitialAbbreviation = prefs.getBoolean(KEY_ZERO_INITIAL_ABBREVIATION, false),
+                    zeroInitialAbbreviation = loadZeroInitialAbbreviation(prefs),
                     followUps = prefs.getBoolean(KEY_FOLLOW_UPS, true),
                     candidateDiffHighlight = prefs.getBoolean(KEY_CANDIDATE_DIFF_HIGHLIGHT, true),
                     emoji = prefs.getInt(KEY_EMOJI, SettingChoices.defaultEmoji),

@@ -86,10 +86,13 @@ pub(in crate::layout) fn layout_rows(
                 } else {
                     (UNITS_PER_ROW - total_weight) * 0.5
                 };
-        let y = top_px + top_pad + row_idx as f32 * row_h + gap_y * 0.5;
-        let h = (row_h - gap_y).max(1.0);
+        let y = (top_px + top_pad + row_idx as f32 * row_h + gap_y * 0.5).round();
+        let bottom = (top_px + top_pad + (row_idx + 1) as f32 * row_h - gap_y * 0.5).round();
+        let h = (bottom - y).max(1.0);
         for spec in row {
             let key_w = spec.weight * unit;
+            let left = (x + gap_x).round();
+            let right = (x + key_w - gap_x).round();
             slots.push(KeySlot {
                 id,
                 label: spec.label.clone(),
@@ -99,9 +102,9 @@ pub(in crate::layout) fn layout_rows(
                 style: spec.style,
                 popup: spec.popup,
                 action: spec.action.clone(),
-                x: x + gap_x,
+                x: left,
                 y,
-                width: (key_w - gap_x * 2.0).max(1.0),
+                width: (right - left).max(1.0),
                 height: h,
             });
             x += key_w;
@@ -110,11 +113,11 @@ pub(in crate::layout) fn layout_rows(
     }
 
     let side_bounds = has_side.then(|| {
-        let sx = edge + gap_x;
-        let sy = top_px + top_pad + gap_y * 0.5;
-        let sw = (SIDE_WIDTH_UNITS * unit - gap_x * 2.0).max(1.0);
-        let sh = (SIDE_ROWS as f32 * row_h - gap_y).max(1.0);
-        (sx, sy, sw, sh)
+        let sx = (edge + gap_x).round();
+        let sy = (top_px + top_pad + gap_y * 0.5).round();
+        let sr = (edge + SIDE_WIDTH_UNITS * unit - gap_x).round();
+        let sb = (top_px + top_pad + SIDE_ROWS as f32 * row_h - gap_y * 0.5).round();
+        (sx, sy, (sr - sx).max(1.0), (sb - sy).max(1.0))
     });
 
     (slots, side_bounds)
@@ -128,7 +131,7 @@ pub(in crate::layout) fn build_qwerty_bottom_row(
         KeySpec::simple(
             "符",
             None,
-            1.25,
+            if metrics.needs_globe_key { 1.20 } else { 1.30 },
             KeyStyle::Function,
             false,
             KeyAction::OpenSymbolsPanel,
@@ -137,7 +140,7 @@ pub(in crate::layout) fn build_qwerty_bottom_row(
         KeySpec::simple(
             "!?#",
             None,
-            1.25,
+            if metrics.needs_globe_key { 1.20 } else { 1.30 },
             KeyStyle::Function,
             false,
             KeyAction::SwitchMode(KeyboardMode::Symbols),
@@ -146,7 +149,7 @@ pub(in crate::layout) fn build_qwerty_bottom_row(
     let second = KeySpec::simple(
         "123",
         None,
-        1.0,
+        if metrics.needs_globe_key { 1.05 } else { 1.20 },
         KeyStyle::Function,
         false,
         KeyAction::SwitchMode(KeyboardMode::Numeric),
@@ -172,6 +175,17 @@ pub(in crate::layout) fn build_bottom_row_with(
         "."
     };
 
+    let punct_w = if metrics.needs_globe_key { 0.95 } else { 1.0 };
+    let lang_w = if metrics.needs_globe_key { 1.05 } else { 1.15 };
+    let return_w = if metrics.needs_globe_key { 1.70 } else { 1.80 };
+    let globe_w = if metrics.needs_globe_key { 0.95 } else { 0.0 };
+    let fixed = first.weight + second.weight + globe_w + punct_w + lang_w + return_w;
+    let space_weight = if spec.show_period_key {
+        (UNITS_PER_ROW - fixed - punct_w).max(1.8)
+    } else {
+        (UNITS_PER_ROW - fixed).max(2.6)
+    };
+
     let mut row = Vec::with_capacity(8);
     row.push(first);
     row.push(second);
@@ -179,7 +193,7 @@ pub(in crate::layout) fn build_bottom_row_with(
         row.push(KeySpec::simple(
             "🌐",
             None,
-            0.95,
+            globe_w,
             KeyStyle::Function,
             false,
             KeyAction::Globe,
@@ -188,7 +202,7 @@ pub(in crate::layout) fn build_bottom_row_with(
     row.push(KeySpec::simple(
         comma_label,
         None,
-        1.0,
+        punct_w,
         KeyStyle::Normal,
         true,
         KeyAction::Punct {
@@ -196,12 +210,6 @@ pub(in crate::layout) fn build_bottom_row_with(
             half: ',',
         },
     ));
-    let base_space_weight = if metrics.needs_globe_key { 2.05 } else { 3.0 };
-    let space_weight = if spec.show_period_key {
-        base_space_weight
-    } else {
-        base_space_weight + 1.0
-    };
     row.push(KeySpec::simple(
         "H输入",
         None,
@@ -214,7 +222,7 @@ pub(in crate::layout) fn build_bottom_row_with(
         row.push(KeySpec::simple(
             period_label,
             None,
-            1.0,
+            punct_w,
             KeyStyle::Normal,
             true,
             KeyAction::Punct {
@@ -226,7 +234,7 @@ pub(in crate::layout) fn build_bottom_row_with(
     row.push(KeySpec::simple(
         lang_label,
         spec.language_key_hint(),
-        1.0,
+        lang_w,
         KeyStyle::Function,
         false,
         KeyAction::ToggleLanguage,
@@ -234,7 +242,7 @@ pub(in crate::layout) fn build_bottom_row_with(
     row.push(KeySpec::simple(
         &spec.return_label,
         None,
-        1.75,
+        return_w,
         KeyStyle::Brand,
         false,
         KeyAction::Return,

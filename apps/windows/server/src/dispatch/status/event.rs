@@ -1,5 +1,5 @@
 /// 用户在状态条或任务栏右键菜单上做的事，UI 线程 / 菜单线程发回 Router。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StatusEvent {
     /// 点了「中 / 英」格：翻转模式。
     ToggleMode,
@@ -18,6 +18,15 @@ pub enum StatusEvent {
 
     /// 点了「语」话筒格：触发离线语音识别。
     ToggleVoice,
+
+    /// 离线语音识别产出一个完整片段，交由 Router 执行第 2 层习惯纠偏、上屏并按开关弹出第 3 层纠错条。
+    VoiceSegment(String),
+
+    /// 用户在 Windows 语音同音纠错条上点击或按数字键 1–5 选中第 `index` 项。
+    VoicePickCorrection(usize),
+
+    /// 收起 Windows 语音同音纠错条（Esc、其他物理按键或点击外部）。
+    VoiceDismissCorrections,
 
     /// 菜单里点了「设置…」。
     OpenSettings,

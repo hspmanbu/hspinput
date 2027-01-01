@@ -5,13 +5,17 @@ package app.qingjian.inputmethod.service
 import app.qingjian.inputmethod.R
 import app.qingjian.inputmethod.keyboard.closeVoiceSurface
 import app.qingjian.inputmethod.keyboard.commitVoice
+import app.qingjian.inputmethod.keyboard.exportVoiceHotwords
 import app.qingjian.inputmethod.keyboard.openVoiceSurface
 import app.qingjian.inputmethod.keyboard.settleSession
 import app.qingjian.inputmethod.panel.VoicePanel
 import app.qingjian.inputmethod.panel.VoiceSurface
 import app.qingjian.inputmethod.service.input.resolveEnterAction
 import app.qingjian.inputmethod.settings.page.VoiceSettingsActivity
+import app.qingjian.inputmethod.voice.OfflineVoiceModel
+import app.qingjian.inputmethod.voice.VoiceConfig
 import app.qingjian.inputmethod.voice.VoiceInput
+import java.io.File
 
 internal class VoiceHost(private val service: QingjianInputMethodService) : VoiceInput.Host {
     // 语音面板右侧是独立动作键（非回车键）：即使多行聊天框带 IME_FLAG_NO_ENTER_ACTION，也显示并执行「发送」等动作
@@ -36,6 +40,13 @@ internal class VoiceHost(private val service: QingjianInputMethodService) : Voic
         val rust = service.rustKeyboard
         if (rust != null) {
             rust.settleSession()
+            val cfg = VoiceConfig.load(service)
+            if (cfg.provider == VoiceConfig.PROVIDER_OFFLINE && cfg.habitSynergy) {
+                val root = OfflineVoiceModel.modelsRoot(service)
+                val preset = OfflineVoiceModel.activeInstalledPreset(service)
+                val tokens = preset?.fileForRole(root, "tokens")?.absolutePath
+                rust.exportVoiceHotwords(tokens, File(root, "voice-hotwords.txt").absolutePath)
+            }
         } else {
             service.composer.prepareVoice()
         }
@@ -51,7 +62,8 @@ internal class VoiceHost(private val service: QingjianInputMethodService) : Voic
     override fun commitVoice(text: String) {
         val rust = service.rustKeyboard
         if (rust != null) {
-            val committed = rust.commitVoice(text)
+            val cfg = VoiceConfig.load(service)
+            val committed = rust.commitVoice(text, cfg.habitSynergy, cfg.postCorrectionBar)
             if (committed.isNotEmpty()) {
                 service.connection?.commitText(committed, 1)
             }

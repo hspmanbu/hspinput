@@ -174,6 +174,8 @@ object WebdavSync {
         val lines = if (file.isFile) file.readLines().toMutableList() else mutableListOf()
         upsertTomlKey(lines, "general", "shuangpin", "\"${settings.shuangpinScheme}\"")
         upsertTomlKey(lines, "voice", "model_repo", "\"${voice.modelRepoUrl}\"")
+        upsertTomlKey(lines, "voice", "habit_synergy", voice.habitSynergy.toString())
+        upsertTomlKey(lines, "voice", "post_correction_bar", voice.postCorrectionBar.toString())
         upsertTomlKey(lines, "webdav", "interval_minutes", intervalMinutes(context).toString())
         file.parentFile?.mkdirs()
         file.writeText(lines.joinToString("\n") + "\n")
@@ -204,6 +206,20 @@ object WebdavSync {
                         context,
                         app.qingjian.inputmethod.voice.VoiceConfig.KEY_MODEL_REPO,
                         value,
+                    )
+                }
+                "voice.habit_synergy" -> value.toBooleanStrictOrNull()?.let { on ->
+                    app.qingjian.inputmethod.voice.VoiceConfig.setBool(
+                        context,
+                        app.qingjian.inputmethod.voice.VoiceConfig.KEY_HABIT_SYNERGY,
+                        on,
+                    )
+                }
+                "voice.post_correction_bar" -> value.toBooleanStrictOrNull()?.let { on ->
+                    app.qingjian.inputmethod.voice.VoiceConfig.setBool(
+                        context,
+                        app.qingjian.inputmethod.voice.VoiceConfig.KEY_POST_CORRECTION_BAR,
+                        on,
                     )
                 }
                 "webdav.interval_minutes" -> value.toIntOrNull()?.let { mins ->

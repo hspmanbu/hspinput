@@ -126,6 +126,13 @@ impl InputSession {
                 return false;
             }
         }
+        if let Some(tail) = self.after_voice_commit.as_deref() {
+            if before_cursor.ends_with(tail) {
+                return false;
+            }
+            self.after_voice_commit = None;
+            self.voice_corrections.clear();
+        }
         if let Some(name) = self.after_contact.as_deref() {
             if before_cursor.ends_with(name) {
                 return false;
@@ -221,6 +228,8 @@ impl InputSession {
         let had = !self.follow_up_words.is_empty() || !self.offer_items.is_empty();
         self.follow_up_words.clear();
         self.offer_items.clear();
+        self.voice_corrections.clear();
+        self.after_voice_commit = None;
         self.undo_active = false;
         self.undo_anchor = None;
         self.after_contact = None;

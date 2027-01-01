@@ -83,7 +83,7 @@ pub struct MobileOptions {
     pub misreading_correction: bool,
 
     /// 零声母简写开关。
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub zero_initial_abbreviation: bool,
 
     /// 候选末尾最多配几个 emoji（0–3）。
@@ -137,7 +137,7 @@ impl Default for MobileOptions {
             hold_selections: true,
             spelling_correction: true,
             misreading_correction: true,
-            zero_initial_abbreviation: false,
+            zero_initial_abbreviation: true,
             emoji: 3,
             kaomoji: 1,
             symbols: 1,

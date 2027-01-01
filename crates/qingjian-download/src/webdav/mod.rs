@@ -55,6 +55,7 @@ pub struct WebdavConfig {
 pub struct WebdavPaths {
     pub config_shared: Option<PathBuf>,
     pub habits_archive: Option<PathBuf>,
+    pub voice_corrections_tsv: Option<PathBuf>,
     pub phrases_tsv: Option<PathBuf>,
     pub blocked_tsv: Option<PathBuf>,
     pub chinese_gloss_tsv: Option<PathBuf>,
@@ -311,10 +312,13 @@ async fn run_sync(
     {
         targets.push(("config-shared.toml.enc", p.clone()));
     }
-    if cfg.sync_habits
-        && let Some(p) = &paths.habits_archive
-    {
-        targets.push(("habits.qjz.enc", p.clone()));
+    if cfg.sync_habits {
+        if let Some(p) = &paths.habits_archive {
+            targets.push(("habits.qjz.enc", p.clone()));
+        }
+        if let Some(p) = &paths.voice_corrections_tsv {
+            targets.push(("voice-corrections.tsv.enc", p.clone()));
+        }
     }
     if cfg.sync_phrases {
         if let Some(p) = &paths.phrases_tsv {

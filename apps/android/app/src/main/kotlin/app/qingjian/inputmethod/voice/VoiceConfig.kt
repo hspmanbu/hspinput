@@ -15,6 +15,8 @@ class VoiceConfig(
     val modelRepoUrl: String = DEFAULT_MODEL_REPO,
     val modelToken: String = "",
     val modelPreset: String = DEFAULT_MODEL_PRESET,
+    val habitSynergy: Boolean = true,
+    val postCorrectionBar: Boolean = true,
 ) {
     /** 选了服务且填了密钥（或离线模型已就绪）才算配好。 */
     val ready get() = when (provider) {
@@ -58,6 +60,8 @@ class VoiceConfig(
         const val KEY_MODEL_REPO = "model_repo_url"
         const val KEY_MODEL_PRESET = "model_preset"
         const val KEY_CATALOG_CACHE = "model_catalog_cache"
+        const val KEY_HABIT_SYNERGY = "habit_synergy"
+        const val KEY_POST_CORRECTION_BAR = "post_correction_bar"
         private const val KEY_CIPHER = "api_key_cipher"
         private const val KEY_MODEL_TOKEN_CIPHER = "model_token_cipher"
 
@@ -70,11 +74,17 @@ class VoiceConfig(
                 prefs.getString(KEY_MODEL_REPO, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_REPO,
                 prefs.getString(KEY_MODEL_TOKEN_CIPHER, null)?.let(SecretStore::open).orEmpty(),
                 prefs.getString(KEY_MODEL_PRESET, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_PRESET,
+                prefs.getBoolean(KEY_HABIT_SYNERGY, true),
+                prefs.getBoolean(KEY_POST_CORRECTION_BAR, true),
             )
         }
 
         fun set(context: Context, key: String, value: String) {
             prefs(context).edit().putString(key, value).apply()
+        }
+
+        fun setBool(context: Context, key: String, value: Boolean) {
+            prefs(context).edit().putBoolean(key, value).apply()
         }
 
         fun saveKey(context: Context, secret: String) {

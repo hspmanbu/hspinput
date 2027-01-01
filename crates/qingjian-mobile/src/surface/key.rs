@@ -111,15 +111,18 @@ pub(in crate::surface) fn draw_key(
     chinese: bool,
     key_text_scale: f32,
 ) {
-    let radius = palette.key_radius_pt * scale;
-    let shadow_offset = 1.2 * scale;
+    let radius = (palette.key_radius_pt * scale)
+        .round()
+        .min(key.width * 0.5)
+        .min(key.height * 0.5);
+    let shadow_offset = (1.0 * scale).round().max(1.0);
     let is_brand = matches!(key.style, KeyStyle::Brand);
     let shift_sep = shift_as_separator && matches!(key.action, KeyAction::Shift);
     let is_shift_key =
         !shift_sep && matches!(key.action, KeyAction::Shift | KeyAction::SemicolonShift);
     let is_shift_active = is_shift_key && shift.is_upper();
 
-    // 先画 1.2dp 柔和底影，再画键面与顶部微弱高光边提升立体质感
+    // 整数像素对齐绘制柔和底影与键帽本体，避免亚像素边界与越界高光产生圆角毛刺
     canvas.fill_round_rect(
         key.x,
         key.y + shadow_offset,
@@ -140,18 +143,19 @@ pub(in crate::surface) fn draw_key(
         }
     };
     canvas.fill_round_rect(key.x, key.y, key.width, key.height, radius, fill);
-    if !pressed && !is_brand {
+    if !pressed && !is_brand && key.width > radius * 2.0 + 2.0 {
         let rim = if palette.dark {
-            Color::rgba(0xFF, 0xFF, 0xFF, 18)
+            Color::rgba(0xFF, 0xFF, 0xFF, 16)
         } else {
-            Color::rgba(0xFF, 0xFF, 0xFF, 120)
+            Color::rgba(0xFF, 0xFF, 0xFF, 110)
         };
-        canvas.fill_round_rect(
-            key.x + 1.0 * scale,
-            key.y + 0.5 * scale,
-            (key.width - 2.0 * scale).max(0.0),
-            1.0 * scale,
-            0.5 * scale,
+        let rim_h = (0.75 * scale).round().max(1.0);
+        // 顶部高光严格收进两侧圆角内侧，绝不探出圆角边界造成毛刺
+        canvas.fill_rect(
+            key.x + radius,
+            key.y,
+            (key.width - radius * 2.0).max(0.0),
+            rim_h,
             rim,
         );
     }

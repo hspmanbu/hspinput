@@ -184,8 +184,8 @@ chinese_first = false
 spelling_correction = true
 # 常见错音容错：按常见误读打字时（如 tengman → 藤蔓(wàn)）给出目标词并在错字后标出正确带调读音；排在读音对得上的整词之后，选了也不会把错音学成首选
 misreading_correction = true
-# 零声母简写：全拼下用 a / e / o 代表对应零声母音节（aquan → 安全、e'liao → 饵料）；可能与全拼重码，缺省关
-zero_initial_abbreviation = false
+# 零声母简写：全拼下用 a / e / o 代表对应零声母音节（ez → 儿子、aquan → 安全、e'liao → 饵料）；默认开
+zero_initial_abbreviation = true
 # 中文模式下整段是英文词或英文词的开头时给英文候选与补全（hello、compa → company）；false 时中文模式只出中文，英文模式不受影响
 english_in_chinese = true
 # 中文模式下英文候选（精确词 + 补全）最多几个，1–4；1 时只留最靠前的一条
@@ -462,6 +462,10 @@ enabled = true
 model_repo = ""
 # 当前使用的离线语音模型组合 ID（sensevoice-vad / zipformer-zh-2025-punct / zipformer-bilingual-punct / paraformer-bilingual-punct）
 model_preset = "sensevoice-vad"
+# 联动个人词库与输入习惯（第 1 层解码热词偏置 + 第 2 层同音习惯纠偏）
+habit_synergy = true
+# 语音后同音候选纠错条（第 3 层：有可疑同音词或发生自动纠偏时显示 1–5 项纠错，点击或按数字键 1–5 替换并反哺学习）
+post_correction_bar = true
 
 [webdav]
 # 双端加密 WebDAV 同步（密码与独立同步密码只存本机安全存储，不写入本文件）

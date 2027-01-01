@@ -95,3 +95,62 @@ pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_mobileCommitVoi
         .map(JString::into_raw)
         .unwrap_or(std::ptr::null_mut())
 }
+
+/// 带三层联动开关的语音上屏（第 2 层同音纠偏 + 第 3 层候选栏纠错芯片）。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_mobileCommitVoiceWithOptions<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+    text: JString<'local>,
+    habit_synergy: jboolean,
+    offer_corrections: jboolean,
+) -> jstring {
+    let Ok(text) = env.get_string(&text).map(String::from) else {
+        return std::ptr::null_mut();
+    };
+    let committed = with_handle(handle, |h| {
+        h.keyboard.commit_voice_with_synergy(
+            &text,
+            habit_synergy == JNI_TRUE,
+            offer_corrections == JNI_TRUE,
+        )
+    })
+    .unwrap_or(text);
+    env.new_string(committed)
+        .map(JString::into_raw)
+        .unwrap_or(std::ptr::null_mut())
+}
+
+/// 导出第 1 层语音解码热词文件（按模型 `tokens.txt` 过滤有效字符）。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_qingjian_inputmethod_core_Native_mobileExportVoiceHotwords<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+    tokens_path: JString<'local>,
+    out_path: JString<'local>,
+) -> jboolean {
+    let tokens = if tokens_path.is_null() {
+        None
+    } else {
+        env.get_string(&tokens_path)
+            .ok()
+            .map(String::from)
+            .filter(|s| !s.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    let Ok(out) = env.get_string(&out_path).map(String::from) else {
+        return JNI_FALSE;
+    };
+    let out_path = std::path::Path::new(&out);
+    let ok = with_handle(handle, |h| {
+        h.keyboard.export_voice_hotwords(tokens.as_deref(), out_path)
+    })
+    .unwrap_or(false);
+    if ok { JNI_TRUE } else { JNI_FALSE }
+}

@@ -22,7 +22,7 @@ pub fn set_zero_initial_abbreviation(on: bool) {
 }
 
 /// 当前线程上零声母简写开没开。
-fn zero_initial_enabled() -> bool {
+pub(crate) fn zero_initial_enabled() -> bool {
     ZERO_INITIAL.with(Cell::get)
 }
 

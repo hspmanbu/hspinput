@@ -8,6 +8,7 @@ mod event;
 mod indicator_menu;
 mod sink;
 mod view;
+mod voice;
 
 use qingjian_core::TraditionalVariant;
 use qingjian_platform::protocol::{IndicatorCommand, SessionId};
@@ -109,7 +110,21 @@ impl Router {
                 self.open_panel_for(self.mode_session);
             }
             StatusEvent::ToggleVoice => {
+                self.dismiss_voice_corrections();
+                self.refresh_voice_hotwords();
                 self.status.toggle_voice();
+                return;
+            }
+            StatusEvent::VoiceSegment(text) => {
+                self.handle_voice_segment(&text);
+                return;
+            }
+            StatusEvent::VoicePickCorrection(index) => {
+                self.pick_voice_correction(index);
+                return;
+            }
+            StatusEvent::VoiceDismissCorrections => {
+                self.dismiss_voice_corrections();
                 return;
             }
             StatusEvent::OpenSettings => {

@@ -577,6 +577,15 @@ internal object Native {
 
     external fun mobileCommitVoice(handle: Long, text: String): String?
 
+    external fun mobileCommitVoiceWithOptions(
+        handle: Long,
+        text: String,
+        habitSynergy: Boolean,
+        offerCorrections: Boolean,
+    ): String?
+
+    external fun mobileExportVoiceHotwords(handle: Long, tokensPath: String?, outPath: String): Boolean
+
     external fun mobileSetCloud(handle: Long, settingsJson: String?): Boolean
 
     external fun mobileSetGlossFill(handle: Long, settingsJson: String?): Boolean

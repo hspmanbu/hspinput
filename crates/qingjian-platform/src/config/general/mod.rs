@@ -381,7 +381,7 @@ impl Default for GeneralConfig {
             chinese_first: false,
             spelling_correction: true,
             misreading_correction: true,
-            zero_initial_abbreviation: false,
+            zero_initial_abbreviation: true,
             english_in_chinese: true,
             english_max_in_chinese: qingjian_core::ENGLISH_CANDIDATES_MAX,
             english_min_position: 1,

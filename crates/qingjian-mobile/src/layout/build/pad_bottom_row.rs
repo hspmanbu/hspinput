@@ -5,10 +5,17 @@ use crate::layout::{KeyAction, KeyStyle, KeyboardMode, LayoutSpec, SurfaceMetric
 
 pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec<KeySpec> {
     let mut row = Vec::with_capacity(6);
+    let sym_w = if metrics.needs_globe_key { 1.35 } else { 1.50 };
+    let num_w = if metrics.needs_globe_key { 1.25 } else { 1.45 };
+    let globe_w = if metrics.needs_globe_key { 1.05 } else { 0.0 };
+    let lang_w = if metrics.needs_globe_key { 1.30 } else { 1.45 };
+    let return_w = if metrics.needs_globe_key { 1.90 } else { 1.95 };
+    let space_w = (10.0 - sym_w - num_w - globe_w - lang_w - return_w).max(2.6);
+
     row.push(KeySpec::simple(
         "符",
         None,
-        1.25,
+        sym_w,
         KeyStyle::Function,
         false,
         KeyAction::OpenSymbolsPanel,
@@ -16,7 +23,7 @@ pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec
     row.push(KeySpec::simple(
         "123",
         None,
-        1.0,
+        num_w,
         KeyStyle::Function,
         false,
         KeyAction::SwitchMode(KeyboardMode::Numeric),
@@ -25,13 +32,12 @@ pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec
         row.push(KeySpec::simple(
             "🌐",
             None,
-            0.95,
+            globe_w,
             KeyStyle::Function,
             false,
             KeyAction::Globe,
         ));
     }
-    let space_w = if metrics.needs_globe_key { 4.05 } else { 5.0 };
     row.push(KeySpec::simple(
         "H输入",
         None,
@@ -43,7 +49,7 @@ pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec
     row.push(KeySpec::simple(
         spec.language_key_label(),
         spec.language_key_hint(),
-        1.0,
+        lang_w,
         KeyStyle::Function,
         false,
         KeyAction::ToggleLanguage,
@@ -51,7 +57,7 @@ pub(super) fn pad_bottom_row(metrics: &SurfaceMetrics, spec: &LayoutSpec) -> Vec
     row.push(KeySpec::simple(
         &spec.return_label,
         None,
-        1.75,
+        return_w,
         KeyStyle::Brand,
         false,
         KeyAction::Return,

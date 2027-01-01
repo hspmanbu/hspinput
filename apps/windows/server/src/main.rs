@@ -457,6 +457,9 @@ fn run_webdav_sync_once(config_path: &Path, cfg: &qingjian_platform::WebdavConfi
     let paths = qingjian_download::webdav::WebdavPaths {
         config_shared: Some(config_path.to_path_buf()),
         habits_archive: habits_archive.clone(),
+        voice_corrections_tsv: learning_dir
+            .as_ref()
+            .map(|d| d.join(qingjian_learning::VOICE_CORRECTIONS_FILE)),
         phrases_tsv: Some(qingjian_platform::phrases_path(config_path)),
         blocked_tsv: Some(qingjian_platform::blocked_words_path(config_path)),
         chinese_gloss_tsv: Some(qingjian_platform::chinese_gloss_path(config_path)),

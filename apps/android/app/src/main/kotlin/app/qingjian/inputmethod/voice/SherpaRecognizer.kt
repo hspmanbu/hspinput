@@ -651,7 +651,30 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             recCfgCls.getMethod("setModelConfig", modelCfgCls).invoke(recCfg, modelCfg)
             recCfgCls.getMethod("setEndpointConfig", epCls).invoke(recCfg, ep)
             recCfgCls.getMethod("setEnableEndpoint", Boolean::class.javaPrimitiveType).invoke(recCfg, true)
-            recCfgCls.getMethod("setDecodingMethod", String::class.java).invoke(recCfg, "greedy_search")
+
+            val hotwordsFile = java.io.File(root, "voice-hotwords.txt")
+            val useHotwords = preset.kind == OfflineVoiceModel.KIND_ONLINE_TRANSDUCER &&
+                VoiceConfig.load(context).habitSynergy &&
+                hotwordsFile.isFile &&
+                hotwordsFile.length() > 0L
+            val appliedHotwords = if (useHotwords) {
+                runCatching {
+                    recCfgCls.getMethod("setDecodingMethod", String::class.java)
+                        .invoke(recCfg, "modified_beam_search")
+                    recCfgCls.getMethod("setMaxActivePaths", Int::class.javaPrimitiveType)
+                        .invoke(recCfg, 4)
+                    recCfgCls.getMethod("setHotwordsFile", String::class.java)
+                        .invoke(recCfg, hotwordsFile.absolutePath)
+                    recCfgCls.getMethod("setHotwordsScore", Float::class.javaPrimitiveType)
+                        .invoke(recCfg, 1.5f)
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+            if (!appliedHotwords) {
+                recCfgCls.getMethod("setDecodingMethod", String::class.java).invoke(recCfg, "greedy_search")
+            }
 
             val recCls = Class.forName("com.k2fsa.sherpa.onnx.OnlineRecognizer")
             val rec = recCls.getDeclaredConstructor(AssetManager::class.java, recCfgCls)

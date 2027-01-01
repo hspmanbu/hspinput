@@ -81,10 +81,25 @@ impl Lattice {
                 };
                 let next = skip_separators(bytes, raw_end);
                 reachable[next] = true;
-                if complete_reachable[start] && (position.complete || position.pinned || last) {
+                // 单个未选定键（如 `2`/`3`/`6` 仅含 `a`/`e`/`o`）不足以证明整串是完整全拼路径，
+                // 否则 `39`（def+wxyz）会被误判为完整路径并裁掉 `d`/`f`/`er` 简拼（导致只出「遏制」不出「儿子/发现」）。
+                let strong_complete = (position.complete && position.len >= 2)
+                    || position.pinned
+                    || (last && (start > 0 || position.complete));
+                if complete_reachable[start] && strong_complete {
                     complete_reachable[next] = true;
                 }
                 raw_edges[start].push(LatticeEdge { position, next });
+                let span = &input[start..raw_end];
+                if !last
+                    && raw_end == start + 1
+                    && let Some(abbr) = table.abbreviation_position(span, start)
+                {
+                    raw_edges[start].push(LatticeEdge {
+                        position: abbr,
+                        next,
+                    });
+                }
             }
         }
 
@@ -101,6 +116,24 @@ impl Lattice {
                 outgoing.retain(|edge| {
                     edge.position.complete || edge.position.pinned || edge.next == end
                 });
+            }
+        } else {
+            // 纯简拼路径下，未选定单键（2/3/6）保留覆盖全键首字母与零声母的前缀边，去重冗余的纯单韵母边
+            for outgoing in &mut edges {
+                let has_single_abbr = outgoing.iter().any(|e| {
+                    e.position.len == 1
+                        && !e.position.pinned
+                        && !e.position.complete
+                        && e.next < end
+                });
+                if has_single_abbr {
+                    outgoing.retain(|e| {
+                        !(e.position.len == 1
+                            && !e.position.pinned
+                            && e.position.complete
+                            && e.next < end)
+                    });
+                }
             }
         }
 

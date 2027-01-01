@@ -113,7 +113,24 @@ impl InputSession {
             let Some((replace, item)) = self.offer_items.get(index).cloned() else {
                 return commands;
             };
+            let voice_item = self.voice_corrections.get(index).cloned();
             self.dismiss_offers();
+            if let Some(vc) = voice_item {
+                self.engine.apply_voice_correction(
+                    &vc.original,
+                    &vc.replacement_simplified,
+                    &vc.syllables,
+                    vc.is_revert,
+                );
+                if let Some(dir) = &self.user_dir {
+                    let mut store = qingjian_learning::VoiceCorrectionStore::open(dir);
+                    if vc.is_revert {
+                        store.record(&vc.replacement_simplified, &vc.original, -3);
+                    } else {
+                        store.record(&vc.original, &vc.replacement_simplified, 2);
+                    }
+                }
+            }
             if replace > 0 {
                 commands.push(ShellCommand::DeleteBackward(replace as u32));
             }
@@ -190,13 +207,102 @@ impl InputSession {
 
     /// 语音识别结果经引擎上屏（自动按当前设置转繁体并记入输入统计与历史）。
     pub fn commit_voice(&mut self, text: &str) -> String {
+        self.commit_voice_with_synergy(text, true, true)
+    }
+
+    /// 带三层联动开关的语音上屏：执行第 2 层同音习惯纠偏，并按开关决定是否在候选栏挂出第 3 层纠错芯片。
+    pub fn commit_voice_with_synergy(
+        &mut self,
+        text: &str,
+        habit_synergy: bool,
+        offer_corrections: bool,
+    ) -> String {
         let mut commit = match self.settle() {
             Some(ShellCommand::CommitText(settled)) => settled,
             _ => String::new(),
         };
-        commit.push_str(&self.engine.commit_voice(text));
+        let (extra_phrases, learned_corrections) = self.load_voice_synergy_sources();
+        let refined = self.engine.refine_and_commit_voice(
+            text,
+            habit_synergy,
+            offer_corrections,
+            &extra_phrases,
+            &learned_corrections,
+        );
+        commit.push_str(&refined.text);
         self.refresh();
+        if offer_corrections && !refined.corrections.is_empty() && !refined.text.is_empty() {
+            let committed_chars: Vec<char> = refined.text.chars().collect();
+            let mut displays = Vec::with_capacity(refined.corrections.len());
+            let mut offers = Vec::with_capacity(refined.corrections.len());
+            let mut metas = Vec::with_capacity(refined.corrections.len());
+            for corr in refined.corrections {
+                let start = committed_chars.len().saturating_sub(corr.delete_tail_chars);
+                let tail = &committed_chars[start..];
+                let replace_utf16: usize = tail.iter().map(|c| c.len_utf16()).sum();
+                if replace_utf16 == 0 {
+                    continue;
+                }
+                displays.push(crate::session::DisplayCandidate::plain(corr.label.clone()));
+                offers.push((replace_utf16, corr.commit_text.clone()));
+                metas.push(corr);
+            }
+            if !offers.is_empty() {
+                self.dismiss_offers();
+                self.display_candidates = displays;
+                self.offer_items = offers;
+                self.voice_corrections = metas;
+                let tail = crate::session::input::tail_chars(&refined.text, 64);
+                self.after_voice_commit = Some(tail.to_owned());
+            }
+        }
         commit
+    }
+
+    /// 第 1 层：导出个人高频词、自造词、短常用语与历史语音纠错词为 `sherpa-onnx` 热词文件。
+    pub fn export_voice_hotwords(
+        &self,
+        tokens_path: Option<&std::path::Path>,
+        out_path: &std::path::Path,
+    ) -> bool {
+        let allowed: Option<std::collections::HashSet<String>> = tokens_path.and_then(|p| {
+            let content = std::fs::read_to_string(p).ok()?;
+            let set = content
+                .lines()
+                .filter_map(|line| line.split_whitespace().next())
+                .map(str::to_owned)
+                .collect();
+            Some(set)
+        });
+        let (extra_phrases, learned_corrections) = self.load_voice_synergy_sources();
+        let text = self.engine.build_voice_hotwords(
+            &extra_phrases,
+            &learned_corrections,
+            allowed.as_ref(),
+            400,
+        );
+        if text.is_empty() {
+            let _ = std::fs::remove_file(out_path);
+            return false;
+        }
+        if let Some(parent) = out_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        std::fs::write(out_path, text).is_ok()
+    }
+
+    fn load_voice_synergy_sources(&self) -> (Vec<String>, Vec<(String, String, i32)>) {
+        let Some(dir) = &self.user_dir else {
+            return (Vec::new(), Vec::new());
+        };
+        let phrases: Vec<String> = qingjian_learning::PhraseBook::open(dir)
+            .phrases()
+            .iter()
+            .map(|p| p.text.clone())
+            .filter(|s| (2..=6).contains(&s.chars().count()))
+            .collect();
+        let corrections = qingjian_learning::VoiceCorrectionStore::open(dir).entries();
+        (phrases, corrections)
     }
 
     /// 正在用笔画打中文（切到英文后仍记着笔画键盘，那时敲的是字母）。

@@ -76,6 +76,46 @@ impl Learner for FrequencyLearner {
             .map_or(0, |entry| self.effective_word(text, entry))
     }
 
+    fn top_habit_words(&self, limit: usize) -> Vec<(String, u32)> {
+        if limit == 0 {
+            return Vec::new();
+        }
+        let is_han = |c: char| matches!(c, '\u{4E00}'..='\u{9FFF}' | '\u{3400}'..='\u{4DBF}');
+        let mut merged: HashMap<String, u32> = HashMap::default();
+        for (word, decay) in &self.counts {
+            let chars = word.chars().count();
+            if !(2..=6).contains(&chars) || !word.chars().all(is_han) {
+                continue;
+            }
+            let w = self.effective_word(word, decay);
+            if w > 0 {
+                merged
+                    .entry(word.clone())
+                    .and_modify(|v| *v = (*v).max(w))
+                    .or_insert(w);
+            }
+        }
+        for word in self.words.keys() {
+            if self.auto_words.contains(word) {
+                continue;
+            }
+            let chars = word.chars().count();
+            if !(2..=6).contains(&chars) || !word.chars().all(is_han) {
+                continue;
+            }
+            // 高意图自造词即使尚未在 counts 中高频累加，也赋予至少 6 的权重供语音联动识别
+            let base = self.weight(word).max(6);
+            merged
+                .entry(word.clone())
+                .and_modify(|v| *v = (*v).max(base))
+                .or_insert(base);
+        }
+        let mut items: Vec<(String, u32)> = merged.into_iter().collect();
+        items.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        items.truncate(limit);
+        items
+    }
+
     fn has_weights(&self) -> bool {
         !self.counts.is_empty()
     }

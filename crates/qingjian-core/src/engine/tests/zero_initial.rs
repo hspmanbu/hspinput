@@ -217,3 +217,17 @@ fn a_separated_single_letter_is_read_as_its_zero_initial_syllable() {
         "简写输入不给整句：{all:?}"
     );
 }
+
+/// 首字母简拼 `ez` 在开启零声母简写后应把高频「儿子（er zi）」排在「遏制 / 鄂州 / 饿着」之前。
+#[test]
+fn ez_abbreviation_ranks_erzi_first() {
+    let _abbreviation = Abbreviation::on();
+    let dictionary = concat!(
+        "儿子\ter zi\t25000\n",
+        "遏制\te zhi\t3000\n",
+        "鄂州\te zhou\t1500\n",
+        "饿着\te zhe\t1200\n",
+    );
+    let words = texts_in(dictionary, "ez");
+    assert_eq!(words[0], "儿子", "ez = {words:?}");
+}

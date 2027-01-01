@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::{INTERJECTIONS, Keypad, Position, interjection};
-use crate::parser::{INITIALS, MAX_SYLLABLE_LEN, SYLLABLES};
+use crate::parser::{INITIALS, MAX_SYLLABLE_LEN, SYLLABLES, ZERO_INITIALS, zero_initial_enabled};
 
 /// 一种键盘的键码 → 写法的三张表，从全拼音节表（可选叠加模糊音补充音节）生成。
 pub(crate) struct CodeTable {
@@ -101,6 +101,21 @@ impl CodeTable {
                 pinned,
             });
         }
+        if pinned
+            && !last
+            && span.len() == 1
+            && zero_initial_enabled()
+            && let Some((_, group)) = ZERO_INITIALS.iter().find(|(key, _)| *key == span)
+        {
+            return Some(Position {
+                start,
+                len: span.len(),
+                alternatives: group.iter().map(|s| (*s).to_owned()).collect(),
+                complete: true,
+                prefix: false,
+                pinned: true,
+            });
+        }
         let code = self.code(span);
         let fits = |text: &str| {
             span.bytes()
@@ -144,6 +159,30 @@ impl CodeTable {
             complete: !complete.is_empty(),
             prefix: last || complete.is_empty(),
             pinned,
+        })
+    }
+
+    /// 单个未选定按键（如九宫格 `2`/`3`/`6` 对应 `abc`/`def`/`mno`）在纯简拼场景下的首字母前缀边：
+    /// 避免单字母完整音节 `a`/`e`/`o` 盖住同键声母 `b`/`c`/`d`/`f`/`m`/`n` 与零声母展开（`er`/`an`/`ou`）。
+    pub(super) fn abbreviation_position(&self, span: &str, start: usize) -> Option<Position> {
+        if span.len() != 1 || span.bytes().all(|b| b.is_ascii_lowercase()) {
+            return None;
+        }
+        let code = self.code(span);
+        if self.syllables.get(&code).is_none_or(Vec::is_empty) {
+            return None;
+        }
+        let alternatives = self.prefixes.get(&code)?.clone();
+        if alternatives.is_empty() {
+            return None;
+        }
+        Some(Position {
+            start,
+            len: span.len(),
+            alternatives,
+            complete: false,
+            prefix: true,
+            pinned: false,
         })
     }
 

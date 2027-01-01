@@ -6,9 +6,30 @@ use crate::panel::ActivePanel;
 impl MobileKeyboard {
     /// 语音识别结果经引擎上屏（转繁体并记入输入历史与统计），返回最终应上屏的文本。
     pub fn commit_voice(&mut self, text: &str) -> String {
-        let committed = self.session.commit_voice(text);
+        self.commit_voice_with_synergy(text, true, true)
+    }
+
+    /// 带三层联动开关的语音上屏，返回最终应上屏的文本并按开关挂出第 3 层纠错候选条。
+    pub fn commit_voice_with_synergy(
+        &mut self,
+        text: &str,
+        habit_synergy: bool,
+        offer_corrections: bool,
+    ) -> String {
+        let committed = self
+            .session
+            .commit_voice_with_synergy(text, habit_synergy, offer_corrections);
         self.candidates_dirty = true;
         committed
+    }
+
+    /// 导出第 1 层语音热词表到指定路径。
+    pub fn export_voice_hotwords(
+        &self,
+        tokens_path: Option<&std::path::Path>,
+        out_path: &std::path::Path,
+    ) -> bool {
+        self.session.export_voice_hotwords(tokens_path, out_path)
     }
 
     /// 长按空格启动语音失败时由宿主回调：若开启空格移光标则无缝切入光标移动模式。

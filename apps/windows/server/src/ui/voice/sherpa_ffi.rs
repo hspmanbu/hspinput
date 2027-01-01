@@ -80,6 +80,7 @@ enum Backend {
 
 struct CachedEngine {
     preset_id: String,
+    hotwords_stamp: Option<(u64, u64)>,
     api: Api,
     backend: Backend,
 }
@@ -209,9 +210,33 @@ fn role_path(models_root: &Path, preset: &VoicePreset, role: &str) -> Result<CSt
     cstr(&models_root.join(rel).to_string_lossy())
 }
 
-fn ensure_engine(models_root: &Path, preset: &VoicePreset) -> Result<(), String> {
+fn file_stamp(path: &Path) -> Option<(u64, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() == 0 {
+        return None;
+    }
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    Some((meta.len(), mtime))
+}
+
+fn ensure_engine(
+    models_root: &Path,
+    preset: &VoicePreset,
+    habit_synergy: bool,
+) -> Result<(), String> {
+    let hw_path = models_root.join("voice-hotwords.txt");
+    let use_hotwords = habit_synergy && preset.kind == "online_transducer";
+    let hw_stamp = use_hotwords.then(|| file_stamp(&hw_path)).flatten();
+
     let mut guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-    if guard.as_ref().is_some_and(|e| e.preset_id == preset.id) {
+    if guard
+        .as_ref()
+        .is_some_and(|e| e.preset_id == preset.id && e.hotwords_stamp == hw_stamp)
+    {
         return Ok(());
     }
     *guard = None;
@@ -219,6 +244,11 @@ fn ensure_engine(models_root: &Path, preset: &VoicePreset) -> Result<(), String>
     let api = load_api()?;
     let provider = cstr("cpu")?;
     let decoding = cstr("greedy_search")?;
+    let beam_decoding = cstr("modified_beam_search")?;
+    let hw_cstr = hw_stamp
+        .is_some()
+        .then(|| cstr(&hw_path.to_string_lossy()).ok())
+        .flatten();
 
     let backend = match preset.kind.as_str() {
         "sensevoice_vad" => {
@@ -280,7 +310,14 @@ fn ensure_engine(models_root: &Path, preset: &VoicePreset) -> Result<(), String>
             cfg.model_config.tokens = tokens.as_ptr();
             cfg.model_config.num_threads = 2;
             cfg.model_config.provider = provider.as_ptr();
-            cfg.decoding_method = decoding.as_ptr();
+            if let Some(hw) = &hw_cstr {
+                cfg.decoding_method = beam_decoding.as_ptr();
+                cfg.max_active_paths = 4;
+                cfg.hotwords_file = hw.as_ptr();
+                cfg.hotwords_score = 1.5;
+            } else {
+                cfg.decoding_method = decoding.as_ptr();
+            }
             cfg.enable_endpoint = 1;
             cfg.rule1_min_trailing_silence = 2.0;
             cfg.rule2_min_trailing_silence = 0.8;
@@ -309,6 +346,7 @@ fn ensure_engine(models_root: &Path, preset: &VoicePreset) -> Result<(), String>
 
     *guard = Some(CachedEngine {
         preset_id: preset.id.clone(),
+        hotwords_stamp: hw_stamp,
         api,
         backend,
     });
@@ -319,10 +357,11 @@ fn ensure_engine(models_root: &Path, preset: &VoicePreset) -> Result<(), String>
 pub(super) fn run_streaming_session(
     models_root: &Path,
     preset: &VoicePreset,
+    habit_synergy: bool,
     running: std::sync::Arc<std::sync::atomic::AtomicBool>,
     mut on_commit: impl FnMut(&str),
 ) -> Result<(), String> {
-    ensure_engine(models_root, preset)?;
+    ensure_engine(models_root, preset, habit_synergy)?;
     let guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
     let engine = guard.as_ref().ok_or("离线语音引擎未初始化")?;
 

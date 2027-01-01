@@ -93,6 +93,7 @@ pub use rescoring::{RESCORE_DEBOUNCE, RESCORE_MAX_WAIT, RESCORE_POLL_INTERVAL, W
 pub use session::EngineSession;
 pub use statistics::{BOOKS, Book, NoUsageMeter, Usage, UsageMeter, UsageSummary, book_scale};
 pub use timings::Timings;
+pub use voice::{VoiceCorrection, VoiceRefinement, word_primary_syllables};
 pub use translator::{NoTranslator, Translator};
 pub use vocabulary::{
     Encounter, FRESH_UNTIL, LevelCount, NoVocabularyTracker, VocabularySummary, VocabularyTracker,

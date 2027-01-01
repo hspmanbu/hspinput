@@ -29,6 +29,11 @@ pub trait Learner: Send {
     /// 该词被用户选择过的次数，没记录返回 0。
     fn weight(&self, text: &str) -> u32;
 
+    /// 按有效权重从高到低返回个人高频中文词与高意图自造词（供离线语音第 1 层热词偏置与第 2 层同音纠偏使用）。
+    fn top_habit_words(&self, _limit: usize) -> Vec<(String, u32)> {
+        Vec::new()
+    }
+
     /// 是否存在任意词频学习记录：为假时热路径可跳过大批量 `weight` 查询。
     fn has_weights(&self) -> bool {
         true

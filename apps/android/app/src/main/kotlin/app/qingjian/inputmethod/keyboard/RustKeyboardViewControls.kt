@@ -339,14 +339,25 @@ fun RustKeyboardView.setContacts(json: String, details: Boolean): Int {
     return Native.mobileSetContacts(h, json, details)
 }
 
-/** 语音识别结果经 Rust 引擎上屏（转繁体并记统计与历史），返回最终文本。 */
-fun RustKeyboardView.commitVoice(text: String): String {
+/** 语音识别结果经 Rust 引擎上屏（支持第 2 层同音习惯纠偏与第 3 层候选栏纠错条），返回最终文本。 */
+fun RustKeyboardView.commitVoice(
+    text: String,
+    habitSynergy: Boolean = true,
+    offerCorrections: Boolean = true,
+): String {
     val h = handle
     if (destroyed || h == 0L) return text
-    val committed = Native.mobileCommitVoice(h, text) ?: text
+    val committed = Native.mobileCommitVoiceWithOptions(h, text, habitSynergy, offerCorrections) ?: text
     renderDirty()
     notifyStripStateIfChanged(h)
     return committed
+}
+
+/** 导出第 1 层离线语音解码热词文件（按当前模型 `tokens.txt` 过滤有效字符）。 */
+fun RustKeyboardView.exportVoiceHotwords(tokensPath: String?, outPath: String): Boolean {
+    val h = handle
+    if (destroyed || h == 0L) return false
+    return Native.mobileExportVoiceHotwords(h, tokensPath, outPath)
 }
 
 /** 同步云联想与释义兜底配置 JSON 到 Rust 引擎；句柄未就绪时暂存。 */

@@ -106,6 +106,21 @@ class VoiceSettingsActivity : PageActivity() {
                 Notice.show(this, ui, msg, Notice.Kind.OK)
             },
             ui.row("组合详情", status),
+            ui.toggle(
+                R.string.voice_habit_synergy_title,
+                R.string.voice_habit_synergy_note,
+                config.habitSynergy,
+            ) { on ->
+                VoiceConfig.setBool(this, VoiceConfig.KEY_HABIT_SYNERGY, on)
+                SherpaRecognizer.unloadModels()
+            },
+            ui.toggle(
+                R.string.voice_post_correction_title,
+                R.string.voice_post_correction_note,
+                config.postCorrectionBar,
+            ) { on ->
+                VoiceConfig.setBool(this, VoiceConfig.KEY_POST_CORRECTION_BAR, on)
+            },
             ui.pills(
                 listOfNotNull(
                     if (busy) "处理中…" else if (installed) "校验 / 更新" else "下载此组合",

@@ -297,7 +297,11 @@ impl Engine {
                 });
             });
             if has_longer && steps.len() < MAX_WORD_SYLLABLES {
-                let next_abbreviated = abbreviated + usize::from(!edge.position.complete);
+                let next_abbreviated = if lattice.has_complete_path() {
+                    abbreviated + usize::from(!edge.position.complete)
+                } else {
+                    0
+                };
                 self.walk_word_lattice_fuzzy(
                     keys,
                     lattice,
@@ -380,7 +384,11 @@ impl Engine {
                 });
             });
             if has_longer && patterns.len() < MAX_WORD_SYLLABLES {
-                let next_abbreviated = abbreviated + usize::from(!edge.position.complete);
+                let next_abbreviated = if lattice.has_complete_path() {
+                    abbreviated + usize::from(!edge.position.complete)
+                } else {
+                    0
+                };
                 self.walk_word_lattice(
                     lattice,
                     edge.next,

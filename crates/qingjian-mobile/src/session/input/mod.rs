@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use qingjian_core::{
     CandidateList, Engine, Language, RomajiComposer, ShapeDecoder, ShuangpinLayout,
     ShuangpinScheme, SurroundingText, SwipeDecoder, SwipeLexicon, TraditionalVariant,
+    VoiceCorrection,
 };
 
 use crate::layout::KeyboardMode;
@@ -136,8 +137,14 @@ pub struct InputSession {
     /// 当前候选条正在展示的上屏后联想词（非空且 `raw_candidates` 为空时生效）。
     follow_up_words: Vec<String>,
 
-    /// 当前候选条正在展示的静态补全 / 联系人电话邮箱 / 清空撤销（`(replace_utf16, commit_text)`）。
+    /// 当前候选条正在展示的静态补全 / 联系人电话邮箱 / 清空撤销 / 语音同音纠错（`(replace_utf16, commit_text)`）。
     offer_items: Vec<(usize, String)>,
+
+    /// 与 `offer_items` 一一对应的语音同音纠错元数据（仅第 3 层纠错条激活时非空，用于点选后反向学习）。
+    voice_corrections: Vec<VoiceCorrection>,
+
+    /// 刚上屏的语音尾巴（光标仍停留在末尾时保留语音纠错条，挪动光标即收起）。
+    after_voice_commit: Option<String>,
 
     /// 当前是否正挂着删除键手势删除后的「撤销」条。
     undo_active: bool,
@@ -245,6 +252,8 @@ impl InputSession {
             follow_ups_enabled: true,
             follow_up_words: Vec::new(),
             offer_items: Vec::new(),
+            voice_corrections: Vec::new(),
+            after_voice_commit: None,
             undo_active: false,
             undo_anchor: None,
             after_contact: None,

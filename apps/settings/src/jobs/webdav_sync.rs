@@ -134,6 +134,9 @@ fn build_paths(config_path: &Path) -> WebdavPaths {
     WebdavPaths {
         config_shared: Some(config_path.to_path_buf()),
         habits_archive: user_dirs.as_ref().map(|d| d.learning().join("habits.qjz")),
+        voice_corrections_tsv: user_dirs
+            .as_ref()
+            .map(|d| d.learning().join(qingjian_learning::VOICE_CORRECTIONS_FILE)),
         phrases_tsv: Some(qingjian_platform::phrases_path(config_path)),
         blocked_tsv: Some(qingjian_platform::blocked_words_path(config_path)),
         chinese_gloss_tsv: Some(qingjian_platform::chinese_gloss_path(config_path)),

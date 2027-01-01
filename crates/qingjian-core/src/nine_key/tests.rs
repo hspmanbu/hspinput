@@ -162,3 +162,21 @@ fn pinned_syllable_is_never_resplit_into_partial_prefix() {
         vec![vec!["hui"], vec!["chao"], vec!["zhi"], vec!["hou"]]
     );
 }
+
+#[test]
+fn nine_key_initial_abbreviation_on_vowel_keys_keeps_all_letters() {
+    // 39 (def + wxyz)：没有两码以上完整音节路径，应保留 d/e/f 全部首字母前缀而非仅留单韵母 e
+    let (dag, tail) = lattice("39", Keypad::Nine);
+    assert!(tail.is_empty());
+    assert!(!dag.has_complete_path());
+    let first = &dag.edges_at(0)[0].position;
+    assert!(!first.complete);
+    assert!(first.prefix);
+    assert!(
+        first.alternatives.iter().any(|s| s == "d")
+            && first.alternatives.iter().any(|s| s == "e")
+            && first.alternatives.iter().any(|s| s == "f"),
+        "39 首码应含 d/e/f：{:?}",
+        first.alternatives
+    );
+}
