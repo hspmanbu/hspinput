@@ -8,9 +8,9 @@ use std::collections::{HashMap, HashSet};
 use qingjian_dictionary::SyllablePattern;
 use serde::{Deserialize, Serialize};
 
-use super::{Engine, Learner};
 use super::commit::LastCommit;
 use super::input_log::InputSource;
+use super::{Engine, Learner};
 use crate::candidate::{Candidate, CandidateKind};
 use crate::ranking;
 use crate::zhuyin::tone;

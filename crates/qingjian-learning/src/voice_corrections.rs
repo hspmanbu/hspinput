@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use qingjian_core::storage::{Output, read_text_lossy};
+use qingjian_core::storage::{read_text_lossy, write_atomic_str};
 
 /// 用户目录下的语音纠错偏好文件名。
 pub const VOICE_CORRECTIONS_FILE: &str = "voice-corrections.tsv";
@@ -32,7 +32,7 @@ impl VoiceCorrectionStore {
     /// 从指定文件路径加载。
     pub fn from_path(path: PathBuf) -> Self {
         let mut scores = BTreeMap::new();
-        if let Ok(text) = read_text_lossy(&path) {
+        if let Ok(Some(text)) = read_text_lossy(&path) {
             for line in text.lines() {
                 let trimmed = line.trim();
                 if trimmed.is_empty() || trimmed.starts_with('#') {
@@ -109,7 +109,7 @@ impl VoiceCorrectionStore {
             out.push_str(&score.to_string());
             out.push('\n');
         }
-        Output::write_text(&self.path, &out)
+        write_atomic_str(&self.path, &out)
     }
 }
 
