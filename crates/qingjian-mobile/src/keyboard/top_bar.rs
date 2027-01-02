@@ -478,16 +478,18 @@ impl MobileKeyboard {
                     };
                     bar_changed |= changed;
                 }
-                ShellCommand::InsertNewline => match &mut self.top_bar {
-                    TopBar::PhraseEditor(s) => {
-                        bar_changed |= s.insert_newline();
+                ShellCommand::InsertNewline | ShellCommand::InsertSoftNewline => {
+                    match &mut self.top_bar {
+                        TopBar::PhraseEditor(s) => {
+                            bar_changed |= s.insert_newline();
+                        }
+                        TopBar::Translate(_) => {
+                            out.extend(self.close_top_bar_inner(true));
+                            bar_changed = true;
+                        }
+                        TopBar::None => {}
                     }
-                    TopBar::Translate(_) => {
-                        out.extend(self.close_top_bar_inner(true));
-                        bar_changed = true;
-                    }
-                    TopBar::None => {}
-                },
+                }
                 ShellCommand::ClearBeforeCursor => {
                     let removed = match &mut self.top_bar {
                         TopBar::PhraseEditor(s) => s.clear_before_cursor(),

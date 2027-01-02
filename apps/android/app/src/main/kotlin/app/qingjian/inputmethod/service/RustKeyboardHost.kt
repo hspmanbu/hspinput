@@ -3,10 +3,12 @@ package app.qingjian.inputmethod.service
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.widget.Toast
 import app.qingjian.inputmethod.R
 import app.qingjian.inputmethod.clipboard.sync.ClipboardSync
+import app.qingjian.inputmethod.service.input.isTerminalApp
 import app.qingjian.inputmethod.keyboard.RustKeyboardView
 import app.qingjian.inputmethod.keyboard.applyDeleteDragStep
 import app.qingjian.inputmethod.keyboard.applyDeleteLine
@@ -100,6 +102,28 @@ internal class RustKeyboardHost(private val service: QingjianInputMethodService)
         } else if (!service.performEditorAction()) {
             service.sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
+    }
+
+    override fun onSoftNewline() {
+        service.beforeRustBackspace = null
+        service.hideRustNotice()
+        if (service.editor != null) {
+            service.connection?.commitText("\n", 1)
+            return
+        }
+        if (service.currentInputEditorInfo?.isTerminalApp() == true) {
+            val ic = service.connection ?: return
+            val now = SystemClock.uptimeMillis()
+            val shiftMeta = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+            // 发送标准 Shift+Enter：HSPTerm / Termux / Termius 会将其编码为 Kitty (\x1b[13;2u) 或
+            // modifyOtherKeys (\x1b[27;2;13~)，Claude Code / Codex / Gemini CLI 均原生识别为多行换行不提交
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, 0, shiftMeta))
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0, shiftMeta))
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0, shiftMeta))
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0, 0))
+            return
+        }
+        service.connection?.commitText("\n", 1)
     }
 
     override fun onSwitchInputMethod() {

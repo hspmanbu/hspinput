@@ -22,6 +22,9 @@ pub enum ShellCommand {
     /// 向当前输入框发送换行/回车动作。
     InsertNewline,
 
+    /// 长按回车发送软换行（普通应用插入 `\n` 不触发发送；SSH / 终端应用发送 `Shift+Enter` 供 Agent CLI 多行换行不提交）。
+    InsertSoftNewline,
+
     /// 触发系统输入法切换（iOS `advanceToNextInputMode()`）。
     AdvanceInputMode,
 

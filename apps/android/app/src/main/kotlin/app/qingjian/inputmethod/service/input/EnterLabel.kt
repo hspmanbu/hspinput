@@ -51,6 +51,7 @@ private val CHAT_PACKAGES = setOf(
  * 常见 SSH / 终端应用：这类自定义终端视图常默认上报 `IME_ACTION_DONE`，实际需要的是纯回车（↵）发送命令而非「完成」。
  */
 private val TERMINAL_PACKAGES = setOf(
+    "dev.hspterm.hspterm",
     "com.termux",
     "com.server.auditor.ssh.client",
     "com.sonelli.juicessh",
@@ -75,7 +76,8 @@ private fun isTerminalEditor(packageName: String?, inputType: Int): Boolean {
     if (inputType == InputType.TYPE_NULL) return true
     val pkg = packageName?.lowercase() ?: return false
     if (pkg in TERMINAL_PACKAGES) return true
-    return pkg.contains("termux") ||
+    return pkg.contains("hspterm") ||
+        pkg.contains("termux") ||
         pkg.contains(".ssh") ||
         pkg.contains("juicessh") ||
         pkg.contains("connectbot") ||
@@ -150,6 +152,9 @@ internal fun resolveEnterAction(
         ignoreNoEnterFlag = noEnterAction,
     )
 }
+
+/** 当前输入框是否属于 SSH / 终端应用（回车显示 ↵、长按回车发 Shift+Enter 供 Agent CLI 换行）。 */
+fun EditorInfo.isTerminalApp(): Boolean = isTerminalEditor(packageName, inputType)
 
 /**
  * 回车键上写什么：输入框声明了动作就写动作（发送、搜索、前往、下一项、上一项、完成），

@@ -253,6 +253,7 @@ internal fun RustKeyboardView.drainCommands(): Boolean {
             encoded.startsWith("E:") -> host.onEditAction(encoded.substring(2))
             encoded == "X" -> host.onClearBeforeCursor()
             encoded == "N" -> host.onNewline()
+            encoded == "SN" -> host.onSoftNewline()
             encoded == "G" -> host.onSwitchInputMethod()
             encoded == "H" -> host.onHideKeyboard()
             encoded == "O:S" -> host.onOpenSettings()

@@ -116,6 +116,7 @@ pub fn encode_command(command: ShellCommand) -> String {
         },
         ShellCommand::ClearBeforeCursor => "X".to_owned(),
         ShellCommand::InsertNewline => "N".to_owned(),
+        ShellCommand::InsertSoftNewline => "SN".to_owned(),
         ShellCommand::AdvanceInputMode => "G".to_owned(),
         ShellCommand::HideKeyboard => "H".to_owned(),
         ShellCommand::OpenSettings => "O:S".to_owned(),
@@ -192,6 +193,7 @@ mod tests {
         );
         assert_eq!(encode_command(ShellCommand::ClearBeforeCursor), "X");
         assert_eq!(encode_command(ShellCommand::InsertNewline), "N");
+        assert_eq!(encode_command(ShellCommand::InsertSoftNewline), "SN");
         assert_eq!(encode_command(ShellCommand::AdvanceInputMode), "G");
         assert_eq!(encode_command(ShellCommand::HideKeyboard), "H");
         assert_eq!(encode_command(ShellCommand::OpenSettings), "O:S");

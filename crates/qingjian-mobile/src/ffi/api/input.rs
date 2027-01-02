@@ -118,6 +118,19 @@ pub unsafe extern "C" fn qj_mobile_next_command(handle: *mut QjMobileHandle) -> 
                 kind: QjCommandKind::InsertNewline,
                 ..QjCommand::default()
             },
+            ShellCommand::InsertSoftNewline => {
+                handle.last_command_text = if cfg!(target_os = "ios") {
+                    "\r".to_owned()
+                } else {
+                    "\n".to_owned()
+                };
+                QjCommand {
+                    kind: QjCommandKind::CommitText,
+                    text_ptr: handle.last_command_text.as_ptr(),
+                    text_len: handle.last_command_text.len(),
+                    ..QjCommand::default()
+                }
+            }
             ShellCommand::AdvanceInputMode => QjCommand {
                 kind: QjCommandKind::AdvanceInputMode,
                 ..QjCommand::default()

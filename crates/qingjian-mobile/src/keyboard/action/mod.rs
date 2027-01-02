@@ -8,7 +8,7 @@ use crate::gesture::GestureAction;
 use crate::keyboard::MobileKeyboard;
 use crate::keyboard::delete::press_deleted_tail;
 use crate::keyboard::fling::target::FlingTarget;
-use crate::layout::{KeyAction, KeySlot, KeyboardLayout};
+use crate::layout::{KeyAction, KeyboardLayout};
 use crate::panel::expand_button_rect;
 use crate::session::ShellCommand;
 
@@ -268,19 +268,22 @@ impl MobileKeyboard {
                 down_x,
                 down_y,
             } => {
-                // 长按动作回车直接上屏换行并吃掉这一笔，抬手不再执行动作。Android 直接
-                // commitText "\n" 不经编辑器动作；iOS 的聊天应用会把插入的 "\n" 当发送，用 "\r"。
-                if !self.session.is_composing()
+                // 长按回车发送软换行并吃掉这一笔，抬手不再执行提交/发送动作：
+                // 普通应用由宿主插入 `\n`（不触发发送）；终端/SSH 应用由宿主发 Shift+Enter（Agent CLI 换行不提交）。
+                if (!self.session.is_composing() || self.session.is_english_live())
                     && self
                         .layout
                         .keys
                         .get(key_id)
-                        .is_some_and(KeySlot::is_action_return)
+                        .is_some_and(|slot| matches!(slot.action, KeyAction::Return))
                 {
-                    let newline = if cfg!(target_os = "ios") { "\r" } else { "\n" };
+                    if self.session.is_english_live() {
+                        self.session.clear();
+                    }
                     self.gesture.cancel_pointer(pointer_id);
-                    commands.push(ShellCommand::CommitText(newline.to_owned()));
+                    commands.push(ShellCommand::InsertSoftNewline);
                     self.gesture.reset_candidate_scroll();
+                    self.side_scroll_px = 0.0;
                     self.candidates_dirty = true;
                     return (true, true);
                 }

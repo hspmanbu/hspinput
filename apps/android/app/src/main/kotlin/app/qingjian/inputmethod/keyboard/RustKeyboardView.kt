@@ -61,6 +61,7 @@ class RustKeyboardView(
         fun onEditAction(code: String)
         fun onClearBeforeCursor()
         fun onNewline()
+        fun onSoftNewline()
         fun onSwitchInputMethod()
         fun onHideKeyboard()
         fun onOpenSettings()
