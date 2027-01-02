@@ -1,6 +1,6 @@
 //! `sherpa-onnx` v2.0.4 C-API 动态加载桥（`sherpa-onnx\sherpa-onnx-c-api.dll`）：
 //! 支持 4 套离线模型组合的实时流式识别：
-//! - `sensevoice-vad`：Silero VAD（0.22s 快速断句）+ SenseVoiceSmall int8，每说完一小段即刻上屏；
+//! - `sensevoice-vad`：Silero VAD（0.60s 温和断句）+ SenseVoiceSmall int8（固定中文 + 首尾静音补白）；
 //! - `zipformer-zh-2025-punct` / `zipformer-bilingual-punct`：真流式 Transducer + CT-Transformer 标点；
 //! - `paraformer-bilingual-punct`：真流式 Paraformer + CT-Transformer 标点。
 
@@ -245,6 +245,7 @@ fn ensure_engine(
     let provider = cstr("cpu")?;
     let decoding = cstr("greedy_search")?;
     let beam_decoding = cstr("modified_beam_search")?;
+    let modeling_unit = cstr("cjkchar")?;
     let hw_cstr = hw_stamp
         .is_some()
         .then(|| cstr(&hw_path.to_string_lossy()).ok())
@@ -255,7 +256,7 @@ fn ensure_engine(
             let model = role_path(models_root, preset, "model")?;
             let tokens = role_path(models_root, preset, "tokens")?;
             let vad_model = role_path(models_root, preset, "vad")?;
-            let lang = cstr("auto")?;
+            let lang = cstr("zh")?;
 
             let mut cfg: OfflineRecognizerConfig = unsafe { zeroed() };
             cfg.feat_config.sample_rate = SAMPLE_RATE as i32;
@@ -276,10 +277,10 @@ fn ensure_engine(
             let mut vcfg: VadModelConfig = unsafe { zeroed() };
             vcfg.silero_vad.model = vad_model.as_ptr();
             vcfg.silero_vad.threshold = 0.5;
-            vcfg.silero_vad.min_silence_duration = 0.22;
-            vcfg.silero_vad.min_speech_duration = 0.20;
+            vcfg.silero_vad.min_silence_duration = 0.60;
+            vcfg.silero_vad.min_speech_duration = 0.25;
             vcfg.silero_vad.window_size = VAD_WINDOW as i32;
-            vcfg.silero_vad.max_speech_duration = 8.0;
+            vcfg.silero_vad.max_speech_duration = 12.0;
             vcfg.sample_rate = SAMPLE_RATE as i32;
             vcfg.num_threads = 1;
             vcfg.provider = provider.as_ptr();
@@ -311,6 +312,8 @@ fn ensure_engine(
             cfg.model_config.num_threads = 2;
             cfg.model_config.provider = provider.as_ptr();
             if let Some(hw) = &hw_cstr {
+                // sherpa-onnx C++ EncodeHotwords 要求启用热词时 modeling_unit 必须非空，否则直接 exit(-1)
+                cfg.model_config.modeling_unit = modeling_unit.as_ptr();
                 cfg.decoding_method = beam_decoding.as_ptr();
                 cfg.max_active_paths = 4;
                 cfg.hotwords_file = hw.as_ptr();
@@ -485,6 +488,12 @@ fn drain_vad_segments(api: &Api, rec: *const c_void, vad: *const c_void) -> Vec<
 }
 
 fn decode_offline_slice(api: &Api, rec: *const c_void, samples: &[f32]) -> String {
+    // 前后各补 0.15s 静音，避免 SenseVoiceSmall 在截断边缘吞掉首尾字
+    const EDGE_PAD: usize = 2400;
+    let mut padded = Vec::with_capacity(samples.len() + EDGE_PAD * 2);
+    padded.resize(EDGE_PAD, 0.0);
+    padded.extend_from_slice(samples);
+    padded.resize(padded.len() + EDGE_PAD, 0.0);
     unsafe {
         let stream = (api.create_off_stream)(rec);
         if stream.is_null() {
@@ -493,8 +502,8 @@ fn decode_offline_slice(api: &Api, rec: *const c_void, samples: &[f32]) -> Strin
         (api.accept_offline)(
             stream,
             SAMPLE_RATE as i32,
-            samples.as_ptr(),
-            samples.len() as i32,
+            padded.as_ptr(),
+            padded.len() as i32,
         );
         (api.decode_offline)(rec, stream);
         let raw_ptr = (api.off_result_json)(stream);

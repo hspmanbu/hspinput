@@ -325,15 +325,17 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             }
             return
         }
-        // 未断句但持续说话：每累积 0.65s 异步快照预览，边说边出字
+        // 未断句但持续说话：用当前未切段录音尾部做 0.8s 滑动预览（不丢句首起音）
         val snapshot: FloatArray? = synchronized(this) {
+            val source = if (committedSegments.isEmpty()) fallbackPcm else liveSpeechPcm
             if (recording.get() &&
-                liveSpeechPcm.size - lastPreviewSamples >= PREVIEW_STEP_SAMPLES &&
-                liveSpeechPcm.size >= MIN_PREVIEW_SAMPLES &&
+                source.size - lastPreviewSamples >= PREVIEW_STEP_SAMPLES &&
+                source.size >= MIN_PREVIEW_SAMPLES &&
                 previewBusy.compareAndSet(false, true)
             ) {
-                lastPreviewSamples = liveSpeechPcm.size
-                liveSpeechPcm.toFloatArray()
+                lastPreviewSamples = source.size
+                val start = (source.size - MAX_PREVIEW_SAMPLES).coerceAtLeast(0)
+                FloatArray(source.size - start) { source[start + it] }
             } else {
                 null
             }
@@ -422,6 +424,18 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
     }
 
     private fun finishSenseVoice(preset: OfflineVoiceModel.ModelPreset): String {
+        val all = synchronized(this) { fallbackPcm.toFloatArray().also { fallbackPcm.clear() } }
+        // 18 秒以内的日常语音输入：直接用未切碎的完整录音做一次整句离线解码（前后补 0.15s 静音防裁切起尾音），
+        // 彻底避免 VAD 碎片切分丢失整句上下文；超长听写（>18 秒）才走 VAD 分段拼接。
+        if (all.size in (SAMPLE_RATE / 6)..(SAMPLE_RATE * 18)) {
+            val pad = SAMPLE_RATE * 3 / 20
+            val padded = FloatArray(all.size + pad * 2)
+            all.copyInto(padded, destinationOffset = pad)
+            val whole = runCatching { decodeSenseVoice(context, preset, padded).trim() }
+                .getOrNull()
+                .orEmpty()
+            if (whole.isNotEmpty()) return whole
+        }
         val usedVad = synchronized(this) { vadUsed }
         if (usedVad) {
             val vad = ensureSenseVoiceVad(context, preset)
@@ -441,7 +455,6 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             val joined = synchronized(this) { committedSegments.joinToString("").trim() }
             if (joined.isNotEmpty()) return joined
         }
-        val all = synchronized(this) { fallbackPcm.toFloatArray().also { fallbackPcm.clear() } }
         return decodeSenseVoice(context, preset, all).trim()
     }
 
@@ -538,7 +551,8 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             val senseCfgCls = Class.forName("com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig")
             val senseCfg = senseCfgCls.getDeclaredConstructor().newInstance()
             senseCfgCls.getMethod("setModel", String::class.java).invoke(senseCfg, modelPath)
-            senseCfgCls.getMethod("setLanguage", String::class.java).invoke(senseCfg, "auto")
+            // 固定为 zh 避免短句被 auto 误判为粤语 / 日语 / 韩语导致错字乱码
+            senseCfgCls.getMethod("setLanguage", String::class.java).invoke(senseCfg, "zh")
             senseCfgCls
                 .getMethod("setUseInverseTextNormalization", Boolean::class.javaPrimitiveType)
                 .invoke(senseCfg, true)
@@ -577,14 +591,14 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
             sileroCls.getMethod("setThreshold", Float::class.javaPrimitiveType).invoke(sileroCfg, 0.5f)
             sileroCls
                 .getMethod("setMinSilenceDuration", Float::class.javaPrimitiveType)
-                .invoke(sileroCfg, 0.22f)
+                .invoke(sileroCfg, 0.60f)
             sileroCls
                 .getMethod("setMinSpeechDuration", Float::class.javaPrimitiveType)
-                .invoke(sileroCfg, 0.20f)
+                .invoke(sileroCfg, 0.25f)
             sileroCls.getMethod("setWindowSize", Int::class.javaPrimitiveType).invoke(sileroCfg, VAD_WINDOW)
             sileroCls
                 .getMethod("setMaxSpeechDuration", Float::class.javaPrimitiveType)
-                .invoke(sileroCfg, 8.0f)
+                .invoke(sileroCfg, 12.0f)
 
             val vadCfgCls = Class.forName("com.k2fsa.sherpa.onnx.VadModelConfig")
             val vadCfg = vadCfgCls.getDeclaredConstructor().newInstance()
@@ -659,6 +673,9 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
                 hotwordsFile.length() > 0L
             val appliedHotwords = if (useHotwords) {
                 runCatching {
+                    // sherpa-onnx C++ EncodeHotwords 要求启用热词时 modelingUnit 必须显式指定（否则 SHERPA_ONNX_EXIT(-1) 杀进程）
+                    modelCfgCls.getMethod("setModelingUnit", String::class.java)
+                        .invoke(modelCfg, "cjkchar")
                     recCfgCls.getMethod("setDecodingMethod", String::class.java)
                         .invoke(recCfg, "modified_beam_search")
                     recCfgCls.getMethod("setMaxActivePaths", Int::class.javaPrimitiveType)
@@ -668,7 +685,12 @@ class SherpaRecognizer(private val context: Context) : VoiceRecognizer {
                     recCfgCls.getMethod("setHotwordsScore", Float::class.javaPrimitiveType)
                         .invoke(recCfg, 1.5f)
                     true
-                }.getOrDefault(false)
+                }.getOrElse {
+                    runCatching {
+                        recCfgCls.getMethod("setHotwordsFile", String::class.java).invoke(recCfg, "")
+                    }
+                    false
+                }
             } else {
                 false
             }

@@ -460,8 +460,8 @@ channel = "stable"
 enabled = true
 # 自建或镜像模型仓库根地址（优先读取 catalog.json 多模型清单，兼容 manifest.json）
 model_repo = ""
-# 当前使用的离线语音模型组合 ID（sensevoice-vad / zipformer-zh-2025-punct / zipformer-bilingual-punct / paraformer-bilingual-punct）
-model_preset = "sensevoice-vad"
+# 当前使用的离线语音模型组合 ID（paraformer-bilingual-punct / zipformer-zh-2025-punct / zipformer-bilingual-punct / sensevoice-vad）
+model_preset = "paraformer-bilingual-punct"
 # 联动个人词库与输入习惯（第 1 层解码热词偏置 + 第 2 层同音习惯纠偏）
 habit_synergy = true
 # 语音后同音候选纠错条（第 3 层：有可疑同音词或发生自动纠偏时显示 1–5 项纠错，点击或按数字键 1–5 替换并反哺学习）

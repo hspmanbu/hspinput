@@ -48,8 +48,8 @@ class VoiceConfig(
         /** 默认离线语音模型仓库根地址，支持用户改为自建加速仓库。 */
         const val DEFAULT_MODEL_REPO = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
 
-        /** 默认离线模型预设 ID。 */
-        const val DEFAULT_MODEL_PRESET = "sensevoice-vad"
+        /** 默认离线模型预设 ID（实测 Paraformer 中英真流式综合准确率最高）。 */
+        const val DEFAULT_MODEL_PRESET = "paraformer-bilingual-punct"
 
         /** 豆包流式语音识别模型 2.0 的两种计费方式（与 Rust 侧 `VolcengineConfig` 的常数一致）。 */
         const val RESOURCE_HOURLY = "volc.seedasr.sauc.duration"

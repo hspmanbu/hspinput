@@ -61,7 +61,8 @@ class VoiceSettingsActivity : PageActivity() {
             "${p.name}（$mark · ${OfflineVoiceModel.presetSizeText(this, p)}）"
         }
         val status = downloadStatus ?: lastDownloadError ?: buildString {
-            append(if (installed) "已下载（${OfflineVoiceModel.presetSizeText(this@VoiceSettingsActivity, selected)}）" else "未下载（约 ${OfflineVoiceModel.presetSizeText(this@VoiceSettingsActivity, selected)}）")
+            val sizeText = OfflineVoiceModel.presetSizeText(this@VoiceSettingsActivity, selected)
+            append(if (installed) "已下载（$sizeText）" else "未下载（$sizeText）")
             if (selected.tag.isNotEmpty()) append(" · ${selected.tag}")
             if (selected.description.isNotEmpty()) append("\n${selected.description}")
         }

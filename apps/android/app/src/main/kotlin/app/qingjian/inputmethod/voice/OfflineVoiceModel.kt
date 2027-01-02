@@ -52,24 +52,25 @@ object OfflineVoiceModel {
 
     val BUILTIN_PRESETS: List<ModelPreset> = listOf(
         ModelPreset(
-            id = "sensevoice-vad",
-            name = "SenseVoiceSmall + Silero VAD",
-            kind = KIND_SENSEVOICE_VAD,
-            tag = "改良伪流式 · 自带标点",
-            description = "说话期间实时增量预览，停顿快速断句，自带中英标点与数字规范化",
-            totalBytes = 240_193_589L,
+            id = "paraformer-bilingual-punct",
+            name = "Paraformer 中英双语真流式 + 标点",
+            kind = KIND_ONLINE_PARAFORMER,
+            tag = "真流式 · 综合准确率最高（推荐）",
+            description = "流式 Paraformer 中英双语模型，实测准确率最高，共享 CT-Transformer 标点（仅下载一次）",
+            totalBytes = 312_720_000L,
             files = listOf(
-                PresetFile("model", "model.int8.onnx", "sensevoice/model.int8.onnx", 239_233_841L),
-                PresetFile("tokens", "tokens.txt", "sensevoice/tokens.txt", 315_894L),
-                PresetFile("vad", "silero_vad.onnx", "sensevoice/silero_vad.onnx", 643_854L),
+                PresetFile("encoder", "paraformer-bilingual/encoder.int8.onnx", "paraformer-bilingual/encoder.int8.onnx", 165_460_000L),
+                PresetFile("decoder", "paraformer-bilingual/decoder.int8.onnx", "paraformer-bilingual/decoder.int8.onnx", 71_660_000L),
+                PresetFile("tokens", "paraformer-bilingual/tokens.txt", "paraformer-bilingual/tokens.txt", 75_756L),
+                PUNCT_FILE,
             ),
         ),
         ModelPreset(
             id = "zipformer-zh-2025-punct",
             name = "Zipformer 中文真流式 (2025) + 标点",
             kind = KIND_ONLINE_TRANSDUCER,
-            tag = "真流式 · 纯中文极快",
-            description = "2025 版中文真流式 Zipformer，边说边逐字上屏，停顿自动补标点",
+            tag = "真流式 · 支持热词 · 纯中文极快",
+            description = "2025 版中文真流式 Zipformer，支持解码期热词偏置，共享 CT-Transformer 标点",
             totalBytes = 242_850_000L,
             files = listOf(
                 PresetFile("encoder", "zipformer-zh-2025/encoder.int8.onnx", "zipformer-zh-2025/encoder.int8.onnx", 161_141_793L),
@@ -83,8 +84,8 @@ object OfflineVoiceModel {
             id = "zipformer-bilingual-punct",
             name = "Zipformer 中英双语真流式 + 标点",
             kind = KIND_ONLINE_TRANSDUCER,
-            tag = "真流式 · 中英混说",
-            description = "经典中英双语真流式 Zipformer，边说边出字且支持中英夹杂，停顿补标点",
+            tag = "真流式 · 支持热词 · 中英混说",
+            description = "中英双语真流式 Zipformer，支持解码期热词偏置，共享 CT-Transformer 标点",
             totalBytes = 273_790_000L,
             files = listOf(
                 PresetFile("encoder", "zipformer-bilingual/encoder.int8.onnx", "zipformer-bilingual/encoder.int8.onnx", 181_895_032L),
@@ -95,17 +96,16 @@ object OfflineVoiceModel {
             ),
         ),
         ModelPreset(
-            id = "paraformer-bilingual-punct",
-            name = "Paraformer 中英双语真流式 + 标点",
-            kind = KIND_ONLINE_PARAFORMER,
-            tag = "真流式 · 达摩院架构",
-            description = "流式 Paraformer 中英双语模型，口语顺畅度佳，搭配 CT-Transformer 标点",
-            totalBytes = 312_720_000L,
+            id = "sensevoice-vad",
+            name = "SenseVoiceSmall + Silero VAD",
+            kind = KIND_SENSEVOICE_VAD,
+            tag = "整句精解 · 自带标点",
+            description = "说话中滑动预览、结束时对 18 秒内整句完整解码，自带标点与数字规范化",
+            totalBytes = 240_193_589L,
             files = listOf(
-                PresetFile("encoder", "paraformer-bilingual/encoder.int8.onnx", "paraformer-bilingual/encoder.int8.onnx", 165_460_000L),
-                PresetFile("decoder", "paraformer-bilingual/decoder.int8.onnx", "paraformer-bilingual/decoder.int8.onnx", 71_660_000L),
-                PresetFile("tokens", "paraformer-bilingual/tokens.txt", "paraformer-bilingual/tokens.txt", 75_756L),
-                PUNCT_FILE,
+                PresetFile("model", "model.int8.onnx", "sensevoice/model.int8.onnx", 239_233_841L),
+                PresetFile("tokens", "tokens.txt", "sensevoice/tokens.txt", 315_894L),
+                PresetFile("vad", "silero_vad.onnx", "sensevoice/silero_vad.onnx", 643_854L),
             ),
         ),
     )
@@ -153,12 +153,26 @@ object OfflineVoiceModel {
 
     fun presetSizeText(context: Context, preset: ModelPreset): String {
         val root = modelsRoot(context)
-        val bytes = if (isPresetInstalled(context, preset)) {
-            preset.files.sumOf { File(root, it.local).takeIf(File::isFile)?.length() ?: 0L }
-        } else {
-            preset.totalBytes
+        if (isPresetInstalled(context, preset)) {
+            val bytes = preset.files.sumOf { File(root, it.local).takeIf(File::isFile)?.length() ?: 0L }
+            return "${bytes / (1024 * 1024)} MB"
         }
-        return "${bytes / (1024 * 1024)} MB"
+        var needBytes = 0L
+        var reusedPunct = 0L
+        for (f in preset.files) {
+            val local = File(root, f.local)
+            if (local.isFile && local.length() > 0L && (f.size <= 0L || local.length() == f.size)) {
+                if (f.role == "punct") reusedPunct += local.length()
+            } else {
+                needBytes += f.size
+            }
+        }
+        val needMb = (if (needBytes > 0L) needBytes else preset.totalBytes) / (1024 * 1024)
+        return if (reusedPunct > 0L) {
+            "需下 $needMb MB · 已复用共享标点 ${reusedPunct / (1024 * 1024)} MB"
+        } else {
+            "$needMb MB"
+        }
     }
 
     /** 删除指定预设文件；共享标点模型若仍被其他已安装预设引用则自动保留。 */
@@ -247,11 +261,13 @@ object OfflineVoiceModel {
                 preset.files.forEachIndexed { idx, f ->
                     val dest = File(root, f.local)
                     dest.parentFile?.mkdirs()
-                    if (f.sha256.isNotEmpty() && dest.isFile &&
-                        (f.size <= 0L || dest.length() == f.size) &&
-                        sha256Of(dest).equals(f.sha256, ignoreCase = true)
-                    ) {
-                        onProgress("[${idx + 1}/$totalFiles] ${f.remote} 已就绪（校验通过）")
+                    val sizeOk = f.size <= 0L || dest.length() == f.size
+                    val alreadyValid = dest.isFile && dest.length() > 0L && sizeOk && (
+                        f.sha256.isEmpty() || sha256Of(dest).equals(f.sha256, ignoreCase = true)
+                    )
+                    if (alreadyValid) {
+                        val tag = if (f.role == "punct") "已复用本地共享标点" else "已就绪（校验通过）"
+                        onProgress("[${idx + 1}/$totalFiles] ${f.remote} $tag")
                         return@forEachIndexed
                     }
                     onProgress("[${idx + 1}/$totalFiles] 正在下载 ${f.remote} …")

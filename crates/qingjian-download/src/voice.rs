@@ -15,7 +15,7 @@ pub const MODEL_FILE: &str = "model.int8.onnx";
 pub const TOKENS_FILE: &str = "tokens.txt";
 pub const VAD_FILE: &str = "silero_vad.onnx";
 pub const REQUIRED_FILES: [&str; 3] = [MODEL_FILE, TOKENS_FILE, VAD_FILE];
-pub const DEFAULT_PRESET_ID: &str = "sensevoice-vad";
+pub const DEFAULT_PRESET_ID: &str = "paraformer-bilingual-punct";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VoicePresetFile {
@@ -95,35 +95,41 @@ pub fn default_catalog() -> VoiceCatalog {
         default_preset: DEFAULT_PRESET_ID.to_owned(),
         presets: vec![
             VoicePreset {
-                id: "sensevoice-vad".to_owned(),
-                name: "SenseVoiceSmall + Silero VAD".to_owned(),
-                kind: "sensevoice_vad".to_owned(),
-                tag: "改良伪流式 · 自带标点 · 中英混说强".to_owned(),
-                description: "说话时实时分段，停顿快速断句，自带中英标点与数字规范化（ITN）"
+                id: "paraformer-bilingual-punct".to_owned(),
+                name: "Paraformer 中英双语真流式 + 标点".to_owned(),
+                kind: "online_paraformer".to_owned(),
+                tag: "真流式 · 综合准确率最高（推荐）".to_owned(),
+                description: "流式 Paraformer 中英双语模型，实测准确率最高，共享 CT-Transformer 标点（仅下载一次）"
                     .to_owned(),
-                total_bytes: 240_193_589,
+                total_bytes: 312_720_000,
                 files: vec![
                     pf(
-                        "model",
-                        "model.int8.onnx",
-                        "sensevoice/model.int8.onnx",
-                        239_233_841,
+                        "encoder",
+                        "paraformer-bilingual/encoder.int8.onnx",
+                        "paraformer-bilingual/encoder.int8.onnx",
+                        165_460_000,
                     ),
-                    pf("tokens", "tokens.txt", "sensevoice/tokens.txt", 315_894),
                     pf(
-                        "vad",
-                        "silero_vad.onnx",
-                        "sensevoice/silero_vad.onnx",
-                        643_854,
+                        "decoder",
+                        "paraformer-bilingual/decoder.int8.onnx",
+                        "paraformer-bilingual/decoder.int8.onnx",
+                        71_660_000,
                     ),
+                    pf(
+                        "tokens",
+                        "paraformer-bilingual/tokens.txt",
+                        "paraformer-bilingual/tokens.txt",
+                        75_756,
+                    ),
+                    punct.clone(),
                 ],
             },
             VoicePreset {
                 id: "zipformer-zh-2025-punct".to_owned(),
                 name: "Zipformer 中文真流式 (2025) + 标点".to_owned(),
                 kind: "online_transducer".to_owned(),
-                tag: "真流式 · 毫秒出字 · 纯中文极快".to_owned(),
-                description: "2025 版中文真流式 Zipformer，边说边逐字上屏，停顿自动补标点"
+                tag: "真流式 · 支持热词 · 纯中文极快".to_owned(),
+                description: "2025 版中文真流式 Zipformer，支持解码期热词偏置，共享 CT-Transformer 标点"
                     .to_owned(),
                 total_bytes: 242_850_000,
                 files: vec![
@@ -158,8 +164,8 @@ pub fn default_catalog() -> VoiceCatalog {
                 id: "zipformer-bilingual-punct".to_owned(),
                 name: "Zipformer 中英双语真流式 + 标点".to_owned(),
                 kind: "online_transducer".to_owned(),
-                tag: "真流式 · 中英混说".to_owned(),
-                description: "经典中英双语真流式 Zipformer，支持中英夹杂，停顿自动补标点"
+                tag: "真流式 · 支持热词 · 中英混说".to_owned(),
+                description: "中英双语真流式 Zipformer，支持解码期热词偏置，共享 CT-Transformer 标点"
                     .to_owned(),
                 total_bytes: 273_790_000,
                 files: vec![
@@ -187,37 +193,31 @@ pub fn default_catalog() -> VoiceCatalog {
                         "zipformer-bilingual/tokens.txt",
                         56_317,
                     ),
-                    punct.clone(),
+                    punct,
                 ],
             },
             VoicePreset {
-                id: "paraformer-bilingual-punct".to_owned(),
-                name: "Paraformer 中英双语真流式 + 标点".to_owned(),
-                kind: "online_paraformer".to_owned(),
-                tag: "真流式 · 达摩院架构".to_owned(),
-                description: "流式 Paraformer 中英双语模型，口语连贯度佳，搭配 CT-Transformer 标点"
+                id: "sensevoice-vad".to_owned(),
+                name: "SenseVoiceSmall + Silero VAD".to_owned(),
+                kind: "sensevoice_vad".to_owned(),
+                tag: "整句精解 · 自带标点".to_owned(),
+                description: "说话中滑动预览、结束时对整句完整解码，自带标点与数字规范化（ITN）"
                     .to_owned(),
-                total_bytes: 312_720_000,
+                total_bytes: 240_193_589,
                 files: vec![
                     pf(
-                        "encoder",
-                        "paraformer-bilingual/encoder.int8.onnx",
-                        "paraformer-bilingual/encoder.int8.onnx",
-                        165_460_000,
+                        "model",
+                        "model.int8.onnx",
+                        "sensevoice/model.int8.onnx",
+                        239_233_841,
                     ),
+                    pf("tokens", "tokens.txt", "sensevoice/tokens.txt", 315_894),
                     pf(
-                        "decoder",
-                        "paraformer-bilingual/decoder.int8.onnx",
-                        "paraformer-bilingual/decoder.int8.onnx",
-                        71_660_000,
+                        "vad",
+                        "silero_vad.onnx",
+                        "sensevoice/silero_vad.onnx",
+                        643_854,
                     ),
-                    pf(
-                        "tokens",
-                        "paraformer-bilingual/tokens.txt",
-                        "paraformer-bilingual/tokens.txt",
-                        75_756,
-                    ),
-                    punct,
                 ],
             },
         ],
@@ -249,6 +249,26 @@ pub fn installed_summary(dir: &Path) -> (bool, u64) {
         }
     }
     (all, total)
+}
+
+/// 计算未安装预设实际仍需下载的字节数与可复用的共享标点字节数 `(need_bytes, reused_punct_bytes)`。
+pub fn preset_download_plan(models_root: &Path, preset: &VoicePreset) -> (u64, u64) {
+    let mut need = 0_u64;
+    let mut reused_punct = 0_u64;
+    for f in &preset.files {
+        let p = models_root.join(&f.local);
+        let ready = std::fs::metadata(&p)
+            .ok()
+            .filter(|m| m.is_file() && m.len() > 0 && (f.size == 0 || m.len() == f.size));
+        if let Some(meta) = ready {
+            if f.role == "punct" {
+                reused_punct += meta.len();
+            }
+        } else {
+            need += f.size;
+        }
+    }
+    (need, reused_punct)
 }
 
 /// 检查指定预设在 `models_root` 下是否已全部安装，返回 `(已安装, 本地文件总字节数)`。
@@ -367,13 +387,21 @@ pub fn download_preset(
                 std::fs::create_dir_all(parent)
                     .map_err(|e| format!("创建目录失败（{}）：{e}", parent.display()))?;
             }
-            if !file.sha256.is_empty()
-                && dest.is_file()
-                && (file.size == 0 || std::fs::metadata(&dest).is_ok_and(|m| m.len() == file.size))
-                && sha256_file(&dest).is_ok_and(|h| h.eq_ignore_ascii_case(&file.sha256))
-            {
+            let size_ok = file.size == 0
+                || std::fs::metadata(&dest).is_ok_and(|m| m.is_file() && m.len() == file.size);
+            let already_valid = dest.is_file()
+                && std::fs::metadata(&dest).is_ok_and(|m| m.len() > 0)
+                && size_ok
+                && (file.sha256.is_empty()
+                    || sha256_file(&dest).is_ok_and(|h| h.eq_ignore_ascii_case(&file.sha256)));
+            if already_valid {
+                let tag = if file.role == "punct" {
+                    "已复用本地共享标点"
+                } else {
+                    "已就绪（校验通过）"
+                };
                 on_progress(&format!(
-                    "[{}/{}] {} 已就绪（校验通过）",
+                    "[{}/{}] {} {tag}",
                     idx + 1,
                     total_files,
                     file.remote

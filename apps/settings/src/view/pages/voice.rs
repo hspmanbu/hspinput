@@ -156,10 +156,23 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
             .unwrap_or((false, 0));
         let is_active = cfg.model_preset == preset.id;
         let is_this_dl = dl.running && dl.active_preset_id.as_deref() == Some(preset.id.as_str());
-        let mb = if installed && local_bytes > 0 {
-            local_bytes / (1024 * 1024)
+        let (need_bytes, reused_punct) = if installed {
+            (0, 0)
         } else {
-            preset.total_bytes / (1024 * 1024)
+            root.as_deref()
+                .map(|r| qingjian_download::voice::preset_download_plan(r, preset))
+                .unwrap_or((preset.total_bytes, 0))
+        };
+        let size_note = if installed && local_bytes > 0 {
+            format!("{} MB", local_bytes / (1024 * 1024))
+        } else if reused_punct > 0 {
+            format!(
+                "需下 {} MB · 已复用共享标点 {} MB",
+                need_bytes / (1024 * 1024),
+                reused_punct / (1024 * 1024)
+            )
+        } else {
+            format!("{} MB", preset.total_bytes / (1024 * 1024))
         };
         let status_prefix = if is_this_dl {
             "下载中…"
@@ -175,7 +188,7 @@ pub fn voice(ui: &mut Ui<Message>, page: &Page) -> Result<Vec<NodeId>, RenderErr
         } else {
             format!("{} · {}", preset.name, preset.tag)
         };
-        let detail = format!("[{status_prefix} · {mb} MB] {}", preset.description);
+        let detail = format!("[{status_prefix} · {size_note}] {}", preset.description);
 
         let mut btns: Vec<NodeId> = Vec::new();
         if installed {

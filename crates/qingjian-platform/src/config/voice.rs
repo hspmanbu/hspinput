@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_VOICE_MODEL_PRESET: &str = "sensevoice-vad";
+pub const DEFAULT_VOICE_MODEL_PRESET: &str = "paraformer-bilingual-punct";
 
 /// `[voice]` 分节：桌面端离线语音识别配置（支持多套预设模型组合切换）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
