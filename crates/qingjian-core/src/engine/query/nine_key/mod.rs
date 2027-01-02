@@ -57,8 +57,8 @@ impl Engine {
         let start = Instant::now();
         let log_total = (self.total_frequency() as f64).max(1.0).ln();
         let end = lattice.end();
-        let raw_digit_key = (keys.len() >= 2 && keys.bytes().all(|b| (b'2'..=b'9').contains(&b)))
-            .then_some(keys);
+        let raw_digit_key =
+            (keys.len() >= 2 && keys.bytes().all(|b| (b'2'..=b'9').contains(&b))).then_some(keys);
         let choice_for = |item: &Scored<'_>| {
             let hit = &item.hit;
             // 按拼音读音与九键数字串双键查用户选择记忆，取更高值：撞码高频词选过一次就能稳居前排
@@ -69,9 +69,8 @@ impl Engine {
                 .map_or(0, |k| self.learner.choice_weight(k, hit.text));
             by_pinyin.max(by_digits)
         };
-        let context = |item: &Scored<'_>| {
-            (choice_for(item), self.word_log_prob(&item.hit, log_total))
-        };
+        let context =
+            |item: &Scored<'_>| (choice_for(item), self.word_log_prob(&item.hit, log_total));
         // 字母都定下来了（点过拼音列）只剩一种读法，那个音的单字全留；没定时几个音节的同音字加起来太多，照常截断
         let decided = keys.bytes().all(|b| b.is_ascii_lowercase());
         ranking::rank_keeping(
@@ -271,9 +270,8 @@ impl Engine {
             let count = steps.len();
             if is_last {
                 // 存在 2–3 音节完整切分时，把强行碎切成 4–5 个短音节的读法标记为拆读，避免压过正常 2–3 字整词
-                let fragmented = lattice.has_complete_path()
-                    && min_syllables <= 3
-                    && count >= min_syllables + 2;
+                let fragmented =
+                    lattice.has_complete_path() && min_syllables <= 3 && count >= min_syllables + 2;
                 self.visit_all(&patterns, |hit| {
                     let prefix_penalty: f64 = hit
                         .syllables()
@@ -362,9 +360,8 @@ impl Engine {
             if edge.next == lattice.end() {
                 patterns.push(edge.position.patterns());
                 let count = patterns.len();
-                let fragmented = lattice.has_complete_path()
-                    && min_syllables <= 3
-                    && count >= min_syllables + 2;
+                let fragmented =
+                    lattice.has_complete_path() && min_syllables <= 3 && count >= min_syllables + 2;
                 self.visit_all(patterns, |hit| {
                     let full_last = edge.position.complete
                         && hit.syllables().nth(count - 1).is_some_and(|syllable| {

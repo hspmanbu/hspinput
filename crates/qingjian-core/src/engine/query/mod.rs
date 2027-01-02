@@ -103,18 +103,17 @@ impl Engine {
         }
         // 整句截完、重排完才数得准第一页上排了什么（截之前可能还有十几条整句）；拼音与九宫格多音节都保底首音节单字。
         // 辅码筛词时顺序按码的匹配程度排过，不再挪
-        let several = self.aux_filter().is_none()
-            && (query
-                .segmentations
-                .first()
-                .is_some_and(|best| best.syllables.len() > 1)
-                || (self.nine_key
-                    && !self.composition.single_chars()
-                    && query
-                        .candidates
-                        .items
-                        .iter()
-                        .any(|c| c.kind == CandidateKind::Chinese && c.text.chars().count() >= 2)));
+        let several =
+            self.aux_filter().is_none()
+                && (query
+                    .segmentations
+                    .first()
+                    .is_some_and(|best| best.syllables.len() > 1)
+                    || (self.nine_key
+                        && !self.composition.single_chars()
+                        && query.candidates.items.iter().any(|c| {
+                            c.kind == CandidateKind::Chinese && c.text.chars().count() >= 2
+                        })));
         // 选过的词不挪：盖住的是输入的哪一段这里不知道，开头每一段都问一遍（只问单字前面那几个词）；
         // 双拼 / 注音的选择按解码后的全拼记，这里也查解码后的全拼。
         let letters = self.choice_input_key(self.composition.scope());

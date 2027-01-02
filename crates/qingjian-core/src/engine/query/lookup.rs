@@ -303,7 +303,7 @@ impl Engine {
         for dictionary in &self.extra_dictionaries {
             dictionary.visit_exact_alt(positions, &mut emit);
         }
-        for dictionary in self.companion_words {
+        if let Some(dictionary) = self.companion_words {
             dictionary.visit_pattern_alt(positions, &mut emit);
         }
         if let Some(book) = self.contact_book() {
@@ -324,7 +324,7 @@ impl Engine {
         for dictionary in &self.extra_dictionaries {
             hits.extend(dictionary.lookup_exact_alt(positions));
         }
-        for dictionary in self.companion_words {
+        if let Some(dictionary) = self.companion_words {
             hits.extend(dictionary.lookup_pattern_alt(positions));
         }
         if let Some(book) = self.contact_book() {
