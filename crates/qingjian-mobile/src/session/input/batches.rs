@@ -22,7 +22,7 @@ impl InputSession {
         self.shown_limit < self.raw_candidates.items.len()
     }
 
-    /// 无缝续载下一批 [`MAX_CANDIDATES`] 条候选并按需补齐译文标注；已全部加载时返回 `false`。
+    /// 无缝续载下一批 `MAX_CANDIDATES` 条候选并按需补齐译文标注；已全部加载时返回 `false`。
     pub fn load_more_candidates(&mut self) -> bool {
         let total = self.raw_candidates.items.len();
         if self.shown_limit >= total {
@@ -47,7 +47,7 @@ impl InputSession {
         }
     }
 
-    /// 收起候选网格时收缩展示窗口回首批 [`MAX_CANDIDATES`] 条，保持下次渲染轻量。
+    /// 收起候选网格时收缩展示窗口回首批 `MAX_CANDIDATES` 条，保持下次渲染轻量。
     pub fn reset_candidate_batch(&mut self) -> bool {
         if self.shown_limit > MAX_CANDIDATES {
             self.show_up_to(MAX_CANDIDATES);
