@@ -48,7 +48,13 @@ impl MobileKeyboard {
         let dt_s = (dt_ms as f32 / 1000.0).clamp(0.001, 0.05);
         let delta = fling.velocity_px_s * dt_s;
         let moved = match fling.target {
-            FlingTarget::CandidateStrip => self.gesture.scroll_candidate_by(delta),
+            FlingTarget::CandidateStrip => {
+                let moved = self.gesture.scroll_candidate_by(delta);
+                if moved {
+                    self.ensure_candidate_slots();
+                }
+                moved
+            }
             FlingTarget::Toolbar => {
                 let (_, max_scroll) = toolbar_buttons_for(
                     &self.layout,
@@ -105,38 +111,44 @@ impl MobileKeyboard {
                     false
                 }
             }
-            FlingTarget::PanelVertical => match &mut self.panel {
-                ActivePanel::CandidateGrid {
-                    scroll_y,
-                    max_scroll_y,
+            FlingTarget::PanelVertical => {
+                let moved = match &mut self.panel {
+                    ActivePanel::CandidateGrid {
+                        scroll_y,
+                        max_scroll_y,
+                    }
+                    | ActivePanel::Catalog {
+                        scroll_y,
+                        max_scroll_y,
+                        ..
+                    }
+                    | ActivePanel::Toolbar {
+                        scroll_y,
+                        max_scroll_y,
+                        ..
+                    }
+                    | ActivePanel::Clipboard {
+                        scroll_y,
+                        max_scroll_y,
+                        ..
+                    }
+                    | ActivePanel::Pieces {
+                        scroll_y,
+                        max_scroll_y,
+                        ..
+                    } => {
+                        let next = (*scroll_y + delta).clamp(0.0, *max_scroll_y);
+                        let changed = (next - *scroll_y).abs() >= 0.25;
+                        *scroll_y = next;
+                        changed
+                    }
+                    _ => false,
+                };
+                if moved {
+                    let _ = self.maybe_load_more_grid_candidates();
                 }
-                | ActivePanel::Catalog {
-                    scroll_y,
-                    max_scroll_y,
-                    ..
-                }
-                | ActivePanel::Toolbar {
-                    scroll_y,
-                    max_scroll_y,
-                    ..
-                }
-                | ActivePanel::Clipboard {
-                    scroll_y,
-                    max_scroll_y,
-                    ..
-                }
-                | ActivePanel::Pieces {
-                    scroll_y,
-                    max_scroll_y,
-                    ..
-                } => {
-                    let next = (*scroll_y + delta).clamp(0.0, *max_scroll_y);
-                    let changed = (next - *scroll_y).abs() >= 0.25;
-                    *scroll_y = next;
-                    changed
-                }
-                _ => false,
-            },
+                moved
+            }
         };
         let next_v = fling.velocity_px_s * (-4.8 * dt_s).exp();
         if !moved || next_v.abs() < 35.0 * self.layout.scale {

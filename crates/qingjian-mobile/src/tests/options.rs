@@ -318,27 +318,36 @@ fn contacts_forgettable_nine_key_flick_english_shift_zhuyin_and_game_keyboard() 
         bs_up.commands
     );
 
-    // 5) 英文开启候选时 Shift + 字母不中断组句，正常给出首字母大写候选
+    // 5) 英文开启候选时实时直出字母并给出首字母大写候选，点选候选仅补全未输入尾部
     kb.set_english_candidates(true);
     let _ = kb.choose_language(crate::InputLanguage::English);
     let (shx, shy) = find_key_center(&kb, |a| matches!(a, KeyAction::Shift));
     let _ = tap_at(&mut kb, 40, shx, shy, 4000);
+    let mut typed_direct = String::new();
     for (i, ch) in ['c', 'o', 'm', 'p'].into_iter().enumerate() {
         let (x, y) = find_key_center(
             &kb,
             |a| matches!(a, KeyAction::Letter { ch: c, .. } if *c == ch),
         );
-        let cmds = tap_at(&mut kb, 41 + i as u64, x, y, 4060 + i as u64 * 40);
-        assert!(cmds.is_empty(), "英文大写字母也应留在组句中出候选");
+        for cmd in tap_at(&mut kb, 41 + i as u64, x, y, 4060 + i as u64 * 40) {
+            if let ShellCommand::CommitText(s) = cmd {
+                typed_direct.push_str(&s);
+            }
+        }
     }
+    assert_eq!(typed_direct, "Comp", "英文敲键应立即直出上屏");
     assert!(kb.session().is_composing());
-    assert!(
-        kb.session()
-            .candidates()
-            .iter()
-            .any(|c| c.word == "Company"),
-        "应出现首字母大写的 Company 候选，实际为 {:?}",
-        kb.session().candidates()
+    let company_idx = kb
+        .session()
+        .candidates()
+        .iter()
+        .position(|c| c.word == "Company")
+        .expect("应出现首字母大写的 Company 候选");
+    let complete_cmds = kb.session_mut().select_candidate(company_idx);
+    assert_eq!(
+        complete_cmds,
+        vec![ShellCommand::CommitText("any".to_owned())],
+        "点选 Company 应在已上屏 Comp 基础上零退格补全尾部 any"
     );
     kb.reset_session();
 

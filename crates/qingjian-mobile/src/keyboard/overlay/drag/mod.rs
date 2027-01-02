@@ -317,6 +317,9 @@ impl MobileKeyboard {
                             | ActivePanel::Functions { .. }
                             | ActivePanel::Voice { .. } => {}
                         }
+                        if self.maybe_load_more_grid_candidates() {
+                            fb.needs_render = true;
+                        }
                     }
                 }
             }

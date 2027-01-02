@@ -55,6 +55,7 @@ impl MobileKeyboard {
                     commands.push(cmd);
                 }
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 true
             }
@@ -71,6 +72,7 @@ impl MobileKeyboard {
             KeyAction::Separator => {
                 self.session.push_separator();
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 true
             }
@@ -123,25 +125,31 @@ impl MobileKeyboard {
                 let cfg = self.gesture.config();
                 let needs_snapshot =
                     cfg.flick_clear || cfg.flick_delete_line || cfg.flick_delete_word;
-                if !repeat && !self.session.is_composing() && needs_snapshot {
+                if !repeat
+                    && (!self.session.is_composing() || self.session.is_english_live())
+                    && needs_snapshot
+                {
                     commands.push(ShellCommand::PrepareBackspace);
                 }
                 if let Some(cmd) = self.session.backspace(repeat) {
                     commands.push(cmd);
                 }
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 true
             }
             KeyAction::Clear => {
                 self.session.clear();
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 true
             }
             KeyAction::Space => {
                 commands.extend(self.session.space());
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 true
             }
@@ -150,6 +158,7 @@ impl MobileKeyboard {
                     commands.push(cmd);
                 }
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 true
             }

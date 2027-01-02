@@ -48,13 +48,17 @@ impl InputSession {
             };
             if !self.english_candidates {
                 let mut commit = self.engine.take_raw();
+                self.english_live_prefix.clear();
                 commit.push(letter);
                 self.refresh();
                 return Some(ShellCommand::CommitText(commit));
             }
+            // 英文候选改为实时直出：敲键立即上屏（适配 SSH 终端等实时交互场景），
+            // 同时同步送入引擎计算补全候选，点选候选时在已上屏前缀基础上自动补全。
             self.engine.push(letter);
+            self.english_live_prefix.push(letter);
             self.refresh();
-            return None;
+            return Some(ShellCommand::CommitText(letter.to_string()));
         }
         // 中文模式下按住 Shift 直接输入大写字母；但双拼/五笔空缓冲区的 Shift+U / Shift+V 是问字/算式模式入口
         if upper {
@@ -129,6 +133,12 @@ impl InputSession {
             return commands;
         }
         if !self.is_composing() {
+            return commands;
+        }
+        if !self.english_live_prefix.is_empty() {
+            self.english_live_prefix.clear();
+            self.engine.clear();
+            self.refresh();
             return commands;
         }
         let committed = if self.typing_strokes() {
@@ -329,6 +339,12 @@ impl InputSession {
             return Vec::new();
         }
         if !self.chinese_mode() {
+            if !self.english_live_prefix.is_empty() {
+                self.english_live_prefix.clear();
+                self.engine.clear();
+                self.refresh();
+                return vec![ShellCommand::CommitText(" ".to_owned())];
+            }
             let mut raw = self.engine.take_raw();
             raw.push(' ');
             self.refresh();

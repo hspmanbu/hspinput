@@ -12,6 +12,7 @@ import app.qingjian.inputmethod.core.frame.Candidate
 import app.qingjian.inputmethod.keyboard.KeyboardView
 import app.qingjian.inputmethod.keyboard.attachBottomBarInsets
 import app.qingjian.inputmethod.panel.CatalogPanel
+import app.qingjian.inputmethod.panel.CursorMove
 import app.qingjian.inputmethod.panel.EditPanel
 import app.qingjian.inputmethod.panel.FunctionPanel
 import app.qingjian.inputmethod.panel.KeyboardPickerPanel
@@ -103,6 +104,10 @@ class InputPanel(
             left = settings.bottomLeft,
             right = settings.bottomRight,
             onBottomAction = onBottomAction,
+            onMoveCursor = { delta ->
+                val move = if (delta < 0) CursorMove.LEFT else CursorMove.RIGHT
+                repeat(kotlin.math.abs(delta)) { actions.moveCursor(move, selecting = false) }
+            },
         )
     }
 

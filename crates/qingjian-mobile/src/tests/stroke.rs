@@ -258,19 +258,24 @@ fn a_segment_without_candidates_is_committed_as_typed() {
     assert_eq!(committed(&commands), "木乛乛乛乛乛乛乛乛乛乛乛乛");
 }
 
-/// 切到英文后回车上屏的是敲的字母，不是补全。
+/// 切到英文后敲键立即直出，按回车自动取消候选并直接发送回车。
 #[test]
-fn return_in_english_keeps_the_typed_letters() {
+fn return_in_english_cancels_candidates_and_inserts_newline() {
     for mode in [KeyboardMode::Stroke, KeyboardMode::Zhuyin] {
         let mut kb = stroke_keyboard();
         kb.set_mode(mode);
         kb.set_english_candidates(true);
         let _ = tap_action(&mut kb, |a| matches!(a, KeyAction::ToggleLanguage), 100);
+        let mut direct = String::new();
         for ch in "hel".chars() {
-            let _ = kb.session_mut().push_letter(ch, false);
+            if let Some(ShellCommand::CommitText(s)) = kb.session_mut().push_letter(ch, false) {
+                direct.push_str(&s);
+            }
         }
+        assert_eq!(direct, "hel");
         assert_eq!(kb.session().candidates()[0].word, "hello");
         let commands = tap_action(&mut kb, |a| matches!(a, KeyAction::Return), 2000);
-        assert_eq!(committed(&commands), "hel");
+        assert_eq!(commands, vec![ShellCommand::InsertNewline]);
+        assert!(kb.session().candidates().is_empty());
     }
 }

@@ -234,7 +234,7 @@ fn backspace_delete_drag_restore_and_delete_line() {
     });
     assert!(up_zh.commands.is_empty(), "组句内拖删不挂撤销");
 
-    // 4) e06e162b 修复 #2：组句时下滑删整行，先补回按下删掉的字母再落定，撤销回来仍是完整 `two`
+    // 4) 英文直出补全态下滑删整行：字母已实时上屏，直接发 DeleteLine 且不再重复落定
     kb.reset_session();
     kb.set_english_candidates(true);
     let _ = kb.choose_language(crate::InputLanguage::English);
@@ -270,11 +270,8 @@ fn backspace_delete_drag_restore_and_delete_line() {
     });
     assert_eq!(
         line_up.commands,
-        vec![
-            ShellCommand::CommitText("two".to_owned()),
-            ShellCommand::DeleteLine,
-        ],
-        "下滑删整行前应先把按下删掉的 'o' 补回并落定为 two"
+        vec![ShellCommand::DeleteLine],
+        "英文直出补全态下滑删整行应直接删整行、不得重复上屏"
     );
     let del_line = kb.apply_delete_line("line two");
     assert_eq!(del_line, "line two");

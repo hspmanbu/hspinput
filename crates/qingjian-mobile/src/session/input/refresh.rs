@@ -17,7 +17,8 @@ impl InputSession {
         self.engine.break_chain();
         self.engine.flush_learning();
         self.raw_candidates.items.clear();
-        self.batch = 0;
+        self.shown_limit = MAX_CANDIDATES;
+        self.english_live_prefix.clear();
         self.display_candidates.clear();
         self.follow_up_words.clear();
         self.offer_items.clear();
@@ -72,12 +73,12 @@ impl InputSession {
 
     pub(in crate::session::input) fn rebuild_display_candidates(&mut self) {
         let lead = self.raw_candidates.items.first();
+        let limit = self.shown_limit.max(MAX_CANDIDATES);
         self.display_candidates = self
             .raw_candidates
             .items
             .iter()
-            .skip(self.raw_index(0))
-            .take(MAX_CANDIDATES)
+            .take(limit)
             .map(|candidate| {
                 let diff = if self.candidate_diff_highlight {
                     lead.map_or_else(Vec::new, |first| differs_from_lead(first, candidate))
@@ -104,7 +105,7 @@ impl InputSession {
         self.sentence_at = None;
         self.cloud_inserted = None;
         self.last_noted_indices.clear();
-        self.batch = 0;
+        self.shown_limit = MAX_CANDIDATES;
         if let Some(kana) = &self.kana {
             self.raw_candidates.items.clear();
             self.engine.note_displayed(std::iter::empty());
@@ -125,6 +126,7 @@ impl InputSession {
             return;
         }
         if self.engine.composition().is_empty() {
+            self.english_live_prefix.clear();
             self.raw_candidates.items.clear();
             self.engine.note_displayed(std::iter::empty());
             self.display_candidates.clear();
@@ -136,14 +138,20 @@ impl InputSession {
         }
         match self.engine.query() {
             Ok(mut query) => {
-                self.preedit = query.marked_text();
-                self.preedit_cursor = query.marked_cursor();
+                if self.english_live_prefix.is_empty() {
+                    self.preedit = query.marked_text();
+                    self.preedit_cursor = query.marked_cursor();
+                } else {
+                    // 英文直出补全态下字母已实时上屏到终端/输入框，不再在候选条上方重复绘制拼音行
+                    self.preedit.clear();
+                    self.preedit_cursor = 0;
+                }
                 let held = query.held.chars().count();
                 self.preedit_pinned = (held, held + self.engine.nine_key_pinned());
                 self.pinyin_choices = std::mem::take(&mut query.pinyin_choices);
                 self.raw_candidates = query.candidates;
                 self.annotated = 0;
-                self.show_batch(0);
+                self.show_up_to(MAX_CANDIDATES);
                 self.request_prediction();
             }
             Err(error) => {

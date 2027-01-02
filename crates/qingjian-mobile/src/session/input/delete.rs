@@ -26,6 +26,15 @@ impl InputSession {
             }
             return Some(ShellCommand::DeleteBackward(1));
         }
+        if !self.english_live_prefix.is_empty() {
+            self.english_live_prefix.pop();
+            if self.engine.composition().cursor() == 0 {
+                self.engine.move_cursor_end();
+            }
+            self.engine.backspace(repeat);
+            self.refresh();
+            return Some(ShellCommand::DeleteBackward(1));
+        }
         if !self.engine.composition().is_empty() {
             if self.engine.composition().cursor() == 0 {
                 self.engine.move_cursor_end();
@@ -140,14 +149,19 @@ impl InputSession {
         if let Some(kana) = &mut self.kana {
             kana.clear();
         }
+        self.english_live_prefix.clear();
         self.preedit_at_press = None;
         self.engine.clear();
         self.refresh();
     }
 
-    /// 删除键上滑清空：按下时在组句或当前在组句都只清拼音（绝不误清输入框全文）；否则请求宿主清空光标前文字。
+    /// 删除键上滑清空：按下时在组句或当前在组句都只清拼音（绝不误清输入框全文）；英文直出补全态或非组句时清空光标前文字。
     pub fn clear_before(&mut self) -> Option<ShellCommand> {
         self.preedit_at_press = None;
+        if !self.english_live_prefix.is_empty() {
+            self.clear();
+            return Some(ShellCommand::ClearBeforeCursor);
+        }
         if self.is_composing() || self.backspace_started_composing {
             self.backspace_started_composing = false;
             if self.is_composing() {

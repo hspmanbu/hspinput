@@ -113,10 +113,11 @@ internal fun attachBottomBarInsets(
     left: BottomAction,
     right: BottomAction,
     onBottomAction: (BottomAction) -> Unit,
+    onMoveCursor: (Int) -> Unit = {},
 ) {
     if (floating) return
     val density = context.resources.displayMetrics.density
-    val bottomBar = BottomActionsView(context, palette, 0, left, right, onBottomAction)
+    val bottomBar = BottomActionsView(context, palette, 0, left, right, onBottomAction, onMoveCursor)
     root.addView(bottomBar)
     val rootLoc = IntArray(2)
     var applied: BottomBarMetrics? = null

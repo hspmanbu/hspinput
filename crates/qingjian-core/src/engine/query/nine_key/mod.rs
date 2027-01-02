@@ -19,7 +19,7 @@ use qingjian_dictionary::{Match, SyllablePattern};
 
 use super::chinese_candidate;
 use crate::candidate::{Candidate, CandidateList};
-use crate::engine::query::nine_key::collector::NineKeyCollector;
+use crate::engine::query::nine_key::collector::{NineKeyCollector, arrange_nine_key};
 use crate::engine::{Engine, Learner, MAX_CANDIDATES, Query, Timings};
 use crate::nine_key::{self, Lattice};
 use crate::parser::umlaut_spelling;
@@ -40,28 +40,39 @@ impl Engine {
         } else {
             ranking::FIRST_SYLLABLE_CHARS_KEPT
         };
+        let min_syllables = best_shape
+            .as_ref()
+            .map_or(usize::MAX, |shape| shape.positions.len());
         let mut collector = NineKeyCollector::new(
             lattice.has_multi_syllable_path(),
             lattice.end(),
             single_limit,
         );
         if !lattice.is_empty() {
-            self.score_lattice(keys, &lattice, &mut collector);
+            self.score_lattice(keys, &lattice, min_syllables, &mut collector);
         }
         let (mut scored, mut singles) = collector.finish();
         let lookup = start.elapsed();
 
         let start = Instant::now();
         let log_total = (self.total_frequency() as f64).max(1.0).ln();
-        let context = |item: &Scored<'_>| {
+        let end = lattice.end();
+        let raw_digit_key = (keys.len() >= 2 && keys.bytes().all(|b| (b'2'..=b'9').contains(&b)))
+            .then_some(keys);
+        let choice_for = |item: &Scored<'_>| {
             let hit = &item.hit;
-            // 按输入串记的选择用候选自己的拼音当键，与全拼共用一份学习数据
+            // 按拼音读音与九键数字串双键查用户选择记忆，取更高值：撞码高频词选过一次就能稳居前排
             let input: String = hit.syllables().collect();
-            let choice = self.learner.choice_weight(&input, hit.text);
-            (choice, self.word_log_prob(hit, log_total))
+            let by_pinyin = self.learner.choice_weight(&input, hit.text);
+            let by_digits = raw_digit_key
+                .filter(|_| item.coverage >= end && item.hit.exact)
+                .map_or(0, |k| self.learner.choice_weight(k, hit.text));
+            by_pinyin.max(by_digits)
+        };
+        let context = |item: &Scored<'_>| {
+            (choice_for(item), self.word_log_prob(&item.hit, log_total))
         };
         // 字母都定下来了（点过拼音列）只剩一种读法，那个音的单字全留；没定时几个音节的同音字加起来太多，照常截断
-        let end = lattice.end();
         let decided = keys.bytes().all(|b| b.is_ascii_lowercase());
         ranking::rank_keeping(
             &mut scored,
@@ -70,7 +81,11 @@ impl Engine {
             context,
         );
         ranking::rank(&mut singles, single_limit, context);
-        scored.append(&mut singles);
+        if lattice.has_multi_syllable_path() && !self.composition.single_chars() {
+            arrange_nine_key(&mut scored, &mut singles, end, |item| choice_for(item) > 0);
+        } else {
+            scored.append(&mut singles);
+        }
         let first_covers_all = scored
             .first()
             .is_some_and(|item| item.hit.exact && item.coverage == lattice.end());
@@ -190,6 +205,7 @@ impl Engine {
         &'a self,
         keys: &str,
         lattice: &Lattice,
+        min_syllables: usize,
         collector: &mut NineKeyCollector<'a>,
     ) {
         let has_weights = self.learner.has_weights();
@@ -198,6 +214,7 @@ impl Engine {
             self.walk_word_lattice_fuzzy(
                 keys,
                 lattice,
+                min_syllables,
                 0,
                 0,
                 0,
@@ -208,7 +225,16 @@ impl Engine {
         } else {
             let mut patterns: Vec<Vec<SyllablePattern<'_>>> =
                 Vec::with_capacity(MAX_WORD_SYLLABLES);
-            self.walk_word_lattice(lattice, 0, 0, 0, has_weights, &mut patterns, collector);
+            self.walk_word_lattice(
+                lattice,
+                min_syllables,
+                0,
+                0,
+                0,
+                has_weights,
+                &mut patterns,
+                collector,
+            );
         }
     }
 
@@ -217,6 +243,7 @@ impl Engine {
         &'a self,
         keys: &str,
         lattice: &Lattice,
+        min_syllables: usize,
         vertex: usize,
         covered: usize,
         abbreviated: usize,
@@ -243,6 +270,10 @@ impl Engine {
                 .collect();
             let count = steps.len();
             if is_last {
+                // 存在 2–3 音节完整切分时，把强行碎切成 4–5 个短音节的读法标记为拆读，避免压过正常 2–3 字整词
+                let fragmented = lattice.has_complete_path()
+                    && min_syllables <= 3
+                    && count >= min_syllables + 2;
                 self.visit_all(&patterns, |hit| {
                     let prefix_penalty: f64 = hit
                         .syllables()
@@ -265,7 +296,7 @@ impl Engine {
                         weight,
                         penalty: prefix_penalty + last_penalty,
                         tone_cost: 0,
-                        split: false,
+                        split: fragmented,
                     });
                 });
                 steps.pop();
@@ -297,14 +328,11 @@ impl Engine {
                 });
             });
             if has_longer && steps.len() < MAX_WORD_SYLLABLES {
-                let next_abbreviated = if lattice.has_complete_path() {
-                    abbreviated + usize::from(!edge.position.complete)
-                } else {
-                    0
-                };
+                let next_abbreviated = abbreviated + usize::from(!edge.position.complete);
                 self.walk_word_lattice_fuzzy(
                     keys,
                     lattice,
+                    min_syllables,
                     edge.next,
                     next_covered,
                     next_abbreviated,
@@ -321,6 +349,7 @@ impl Engine {
     fn walk_word_lattice<'a, 'l>(
         &'a self,
         lattice: &'l Lattice,
+        min_syllables: usize,
         vertex: usize,
         covered: usize,
         abbreviated: usize,
@@ -333,6 +362,9 @@ impl Engine {
             if edge.next == lattice.end() {
                 patterns.push(edge.position.patterns());
                 let count = patterns.len();
+                let fragmented = lattice.has_complete_path()
+                    && min_syllables <= 3
+                    && count >= min_syllables + 2;
                 self.visit_all(patterns, |hit| {
                     let full_last = edge.position.complete
                         && hit.syllables().nth(count - 1).is_some_and(|syllable| {
@@ -351,7 +383,7 @@ impl Engine {
                         weight,
                         penalty: 0.0,
                         tone_cost: 0,
-                        split: false,
+                        split: fragmented,
                     });
                 });
                 patterns.pop();
@@ -384,13 +416,10 @@ impl Engine {
                 });
             });
             if has_longer && patterns.len() < MAX_WORD_SYLLABLES {
-                let next_abbreviated = if lattice.has_complete_path() {
-                    abbreviated + usize::from(!edge.position.complete)
-                } else {
-                    0
-                };
+                let next_abbreviated = abbreviated + usize::from(!edge.position.complete);
                 self.walk_word_lattice(
                     lattice,
+                    min_syllables,
                     edge.next,
                     next_covered,
                     next_abbreviated,

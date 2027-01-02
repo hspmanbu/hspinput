@@ -152,9 +152,9 @@ val stageData by tasks.registering(Sync::class) {
     val hasGenerated = generated.resolve("dict.qj").isFile
     into(bundledAssets.map { it.dir("data") })
     if (hasGenerated) {
-        // 随包词库按 tools/release/dicts.lock 从词库仓库取，语言模型升级为完整版 zhangju-full.qjm（mmap 只读零额外内存），并随包携带精选现代常用词库 dicts/modern.qj；精简越南语与五笔码表。
+        // 随包词库按 tools/release/dicts.lock 从词库仓库取，仅保留实际加载的完整版 zhangju-full.qjm（移除冗余 lite 瘦身 APK），并随包携带精选现代常用词库 dicts/modern.qj。
         // 其他释义表与领域词库在设置里下载
-        from(generated) { include("dict.qj", "zhangju-full.qjm", "zhangju-lite.qjm", "glossary-en.qj", "glossary-zh.qj", "english.qj", "dicts/idioms.qj", "dicts/modern.qj", "dicts/general.qj", "reigns.tsv", "misreadings.tsv", "chars/*.tsv") }
+        from(generated) { include("dict.qj", "zhangju-full.qjm", "glossary-en.qj", "glossary-zh.qj", "english.qj", "dicts/idioms.qj", "dicts/modern.qj", "dicts/general.qj", "reigns.tsv", "misreadings.tsv", "chars/*.tsv") }
     } else {
         from(repoRoot.resolve("assets/sample")) { include("dict.tsv", "glossary-en.tsv", "english.tsv", "chars/*.tsv") }
     }

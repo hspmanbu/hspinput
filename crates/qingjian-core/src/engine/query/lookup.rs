@@ -292,34 +292,46 @@ impl Engine {
     }
 
     /// [`Self::lookup_all`] 的流式版本：逐条回调词库命中，省去单字母/大简拼查询分配数万条 `Match` 的瞬时大堆。
+    /// 随包领域 / 扩展词库（成语、现代大词库、通用词库等）仅做精确音节数匹配，防止 4–5 字长词靠前缀猜测反客为主压过 2 字整词；
+    /// 主词库、通讯录与用户词仍支持前缀补全。
     pub(in crate::engine) fn visit_all<'a>(
         &'a self,
         positions: &[Vec<qingjian_dictionary::SyllablePattern<'_>>],
         mut emit: impl FnMut(Match<'a>),
     ) {
         self.dictionary.visit_pattern_alt(positions, &mut emit);
-        for dictionary in self.all_dictionaries().into_iter().skip(1) {
-            if dictionary.is_secondary() {
-                dictionary.visit_exact_alt(positions, &mut emit);
-            } else {
-                dictionary.visit_pattern_alt(positions, &mut emit);
-            }
+        for dictionary in &self.extra_dictionaries {
+            dictionary.visit_exact_alt(positions, &mut emit);
+        }
+        for dictionary in self.companion_words {
+            dictionary.visit_pattern_alt(positions, &mut emit);
+        }
+        if let Some(book) = self.contact_book() {
+            book.dictionary().visit_pattern_alt(positions, &mut emit);
+        }
+        if let Some(user) = self.learner.user_words() {
+            user.visit_pattern_alt(positions, &mut emit);
         }
     }
 
     /// 主词库与用户词一起查（每个位置多种写法）。用户词是用户自己选过的（云联想接受的词等），排序上靠 weight 自然靠前。
-    /// 补充词库只要音节数正好对上的：它的长词当前缀补全会占满第一页（`anzhao` 全是 按照规定 / 按照相关）。
+    /// 扩展 / 领域 / 补充词库只做精确音节数匹配，避免 4–5 字成语或长词当前缀补全挤占前排（`anzhao` 全是 按照规定 / 按照相关）。
     pub(in crate::engine) fn lookup_all(
         &self,
         positions: &[Vec<qingjian_dictionary::SyllablePattern<'_>>],
     ) -> Vec<Match<'_>> {
         let mut hits = self.dictionary.lookup_pattern_alt(positions);
-        for dictionary in self.all_dictionaries().into_iter().skip(1) {
-            if dictionary.is_secondary() {
-                hits.extend(dictionary.lookup_exact_alt(positions));
-            } else {
-                hits.extend(dictionary.lookup_pattern_alt(positions));
-            }
+        for dictionary in &self.extra_dictionaries {
+            hits.extend(dictionary.lookup_exact_alt(positions));
+        }
+        for dictionary in self.companion_words {
+            hits.extend(dictionary.lookup_pattern_alt(positions));
+        }
+        if let Some(book) = self.contact_book() {
+            hits.extend(book.dictionary().lookup_pattern_alt(positions));
+        }
+        if let Some(user) = self.learner.user_words() {
+            hits.extend(user.lookup_pattern_alt(positions));
         }
         hits
     }

@@ -44,6 +44,7 @@ impl MobileKeyboard {
                 }
                 commands.extend(self.session.select_candidate(target));
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 (true, false)
             }
@@ -76,8 +77,17 @@ impl MobileKeyboard {
             ),
             GestureAction::MoveCursor(delta) => {
                 self.before_backspace = None;
-                if delta != 0 && !self.session.is_composing() {
-                    commands.push(ShellCommand::MoveCursor(delta));
+                if delta != 0 {
+                    if self.session.is_english_live() {
+                        self.session.clear();
+                        self.gesture.reset_candidate_scroll();
+                        self.candidates_dirty = true;
+                        commands.push(ShellCommand::MoveCursor(delta));
+                        return (true, false);
+                    }
+                    if !self.session.is_composing() {
+                        commands.push(ShellCommand::MoveCursor(delta));
+                    }
                 }
                 (false, false)
             }
@@ -87,10 +97,19 @@ impl MobileKeyboard {
                     commands.push(cmd);
                 }
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 (true, false)
             }
             GestureAction::DeleteLine => {
+                if self.session.is_english_live() {
+                    self.session.clear();
+                    commands.push(ShellCommand::DeleteLine);
+                    self.gesture.reset_candidate_scroll();
+                    self.side_scroll_px = 0.0;
+                    self.candidates_dirty = true;
+                    return (true, false);
+                }
                 // 按下那一下从组句里删掉的字母先补回再落定，整行与「撤销」才完整（对齐 e06e162b）
                 let at_press = self.session.take_preedit_at_press();
                 let current_raw = if self.session.is_composing() {
@@ -108,16 +127,21 @@ impl MobileKeyboard {
                 }
                 commands.push(ShellCommand::DeleteLine);
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 (true, false)
             }
             GestureAction::DeleteWord => {
-                if self.session.is_composing() {
+                if self.session.is_english_live() {
+                    self.session.clear();
+                    commands.push(ShellCommand::DeleteWord);
+                } else if self.session.is_composing() {
                     let _ = self.delete_composing_step();
                 } else if !self.session.backspace_started_composing() {
                     commands.push(ShellCommand::DeleteWord);
                 }
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 (true, false)
             }
@@ -306,7 +330,7 @@ impl MobileKeyboard {
     pub(in crate::keyboard) fn ensure_candidate_slots(&mut self) {
         let scroll = self.gesture.candidate_scroll_px();
         let text_scale = self.layout_spec.text_scale();
-        let (slots, max_scroll) = self.surface.layout_candidates(
+        let (mut slots, mut max_scroll) = self.surface.layout_candidates(
             &self.layout,
             &self.palette,
             self.session.candidates(),
@@ -314,6 +338,23 @@ impl MobileKeyboard {
             scroll,
             text_scale,
         );
+        // 顶部候选条横向滑动接近当前尾部时自动流式续载下一批，一路滑到底不卡在 60 条
+        let preload_margin = (self.layout.width_px as f32).max(1.0) * 1.5;
+        if self.session.has_more_candidates()
+            && max_scroll - scroll < preload_margin
+            && self.session.load_more_candidates()
+        {
+            let (relaid, new_max) = self.surface.layout_candidates(
+                &self.layout,
+                &self.palette,
+                self.session.candidates(),
+                !self.session.preedit().is_empty(),
+                scroll,
+                text_scale,
+            );
+            slots = relaid;
+            max_scroll = new_max;
+        }
         self.gesture.set_max_candidate_scroll(max_scroll);
         let clamped_scroll = self.gesture.candidate_scroll_px();
         if (clamped_scroll - scroll).abs() >= 0.5 {

@@ -707,21 +707,29 @@ fn nine_key_separator_pushes_apostrophe_and_qwerty_shift_becomes_separator_while
         "分词后的数字应正常切分成拼音而非掉进数字尾: {preedit}"
     );
 
-    // 2) 九宫格切英文（26 键，开启英文组句候选）后退格删字母，不得触发九键退回数字
+    // 2) 九宫格切英文（26 键，开启英文直出补全候选）后实时上屏并支持退格同步删字，不得触发九键退回数字
     kb.set_english_candidates(true);
     let (xl, yl) = find_key_center(&kb, |a| matches!(a, KeyAction::ToggleLanguage));
     tap_at(&mut kb, 7, xl, yl, 260);
     assert_eq!(kb.language(), crate::InputLanguage::English);
+    let mut direct_out = String::new();
     for (i, ch) in ['h', 'e', 'l', 'l', 'o'].into_iter().enumerate() {
         let (x, y) = find_key_center(
             &kb,
             |a| matches!(a, KeyAction::Letter { ch: c, .. } if *c == ch),
         );
-        tap_at(&mut kb, 10 + i as u64, x, y, 320 + i as u64 * 40);
+        for cmd in tap_at(&mut kb, 10 + i as u64, x, y, 320 + i as u64 * 40) {
+            if let ShellCommand::CommitText(s) = cmd {
+                direct_out.push_str(&s);
+            }
+        }
     }
+    assert_eq!(direct_out, "hello");
+    assert_eq!(kb.session().preedit(), "");
     let (xb, yb) = find_key_center(&kb, |a| matches!(a, KeyAction::Backspace));
-    tap_at(&mut kb, 20, xb, yb, 600);
-    assert_eq!(kb.session().preedit(), "hell");
+    let bs_cmds = tap_at(&mut kb, 20, xb, yb, 600);
+    assert!(bs_cmds.contains(&ShellCommand::DeleteBackward(1)));
+    assert_eq!(kb.session().raw_before_cursor(), "hell");
 
     // 3) 切回中文 26 键：组句中按 Shift 键插分词符 `'`（无障碍文案也切为「分词」）
     kb.set_mode(KeyboardMode::Qwerty);

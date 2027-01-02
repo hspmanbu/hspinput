@@ -1,5 +1,6 @@
 package app.qingjian.inputmethod.service.input
 
+import android.text.InputType
 import android.view.inputmethod.EditorInfo
 
 /**
@@ -34,6 +35,7 @@ fun EditorInfo.resolveEnterAction(
     packageName = packageName,
     enterSendsMessage = enterSendsMessage,
     forDedicatedAction = forDedicatedAction,
+    inputType = inputType,
 )
 
 /**
@@ -45,6 +47,44 @@ private val CHAT_PACKAGES = setOf(
     "com.tencent.mobileqq",
 )
 
+/**
+ * 常见 SSH / 终端应用：这类自定义终端视图常默认上报 `IME_ACTION_DONE`，实际需要的是纯回车（↵）发送命令而非「完成」。
+ */
+private val TERMINAL_PACKAGES = setOf(
+    "com.termux",
+    "com.server.auditor.ssh.client",
+    "com.sonelli.juicessh",
+    "org.connectbot",
+    "cn.lolli.toolbox",
+    "com.vandyke.securecrt",
+    "io.neoterm",
+    "jackpal.androidterm",
+    "com.offsec.nhterm",
+    "com.gaurav.avnc",
+    "com.iiordanov.bVNC",
+    "com.realvnc.viewer.android",
+    "com.termora.app",
+    "com.electerm.app",
+    "org.tabby.app",
+    "com.finalshell.app",
+    "com.xshell.app",
+    "com.crystalnix.serverauditor",
+)
+
+private fun isTerminalEditor(packageName: String?, inputType: Int): Boolean {
+    if (inputType == InputType.TYPE_NULL) return true
+    val pkg = packageName?.lowercase() ?: return false
+    if (pkg in TERMINAL_PACKAGES) return true
+    return pkg.contains("termux") ||
+        pkg.contains(".ssh") ||
+        pkg.contains("juicessh") ||
+        pkg.contains("connectbot") ||
+        pkg.contains("finalshell") ||
+        pkg.contains("xshell") ||
+        pkg.contains("terminal") ||
+        pkg.contains("shell")
+}
+
 internal fun resolveEnterAction(
     imeOptions: Int,
     actionId: Int,
@@ -52,6 +92,7 @@ internal fun resolveEnterAction(
     packageName: String? = null,
     enterSendsMessage: Boolean = false,
     forDedicatedAction: Boolean = false,
+    inputType: Int = InputType.TYPE_CLASS_TEXT,
 ): ResolvedEnterAction? {
     val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
     val action = imeOptions and EditorInfo.IME_MASK_ACTION
@@ -60,6 +101,16 @@ internal fun resolveEnterAction(
     val chatMultilineDone = noEnterAction &&
         action == EditorInfo.IME_ACTION_DONE &&
         packageName in CHAT_PACKAGES
+
+    // SSH / 终端类应用默认报 IME_ACTION_DONE 时不显示「完成」，改为回车图标并直接发 KEYCODE_ENTER；
+    // 普通单行输入框的 IME_ACTION_DONE 仍正常显示「完成」。
+    if (!forDedicatedAction &&
+        action == EditorInfo.IME_ACTION_DONE &&
+        customText == null &&
+        isTerminalEditor(packageName, inputType)
+    ) {
+        return null
+    }
 
     if (noEnterAction) {
         val allowOverride = forDedicatedAction ||

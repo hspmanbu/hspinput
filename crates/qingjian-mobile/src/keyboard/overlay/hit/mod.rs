@@ -68,6 +68,7 @@ impl MobileKeyboard {
             PanelHit::SelectCandidate(index) => {
                 commands.extend(self.session.select_candidate(index));
                 self.gesture.reset_candidate_scroll();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 if !self.session.is_composing() || self.session.candidates().is_empty() {
                     self.close_panel();
@@ -80,9 +81,11 @@ impl MobileKeyboard {
             }
             PanelHit::Backspace => {
                 self.apply_panel_backspace(false, commands);
+                self.side_scroll_px = 0.0;
             }
             PanelHit::Clear => {
                 self.session.clear();
+                self.side_scroll_px = 0.0;
                 self.candidates_dirty = true;
                 self.close_panel();
             }

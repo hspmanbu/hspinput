@@ -33,6 +33,11 @@ impl InputSession {
                 }
                 self.refresh();
             }
+        } else if !self.english_live_prefix.is_empty() {
+            // 英文直出补全态下字母已上屏，输入标点/符号时只需收起候选并直接输出符号
+            self.english_live_prefix.clear();
+            self.engine.clear();
+            self.refresh();
         } else if self.is_composing() {
             let prefer_raw = self.plain_punctuation
                 || (!self.chinese_mode() && self.kana.is_none())
@@ -174,6 +179,29 @@ impl InputSession {
         let Some(candidate) = self.shown_candidate(index).cloned() else {
             return commands;
         };
+        if !self.english_live_prefix.is_empty() {
+            let typed = std::mem::take(&mut self.english_live_prefix);
+            let committed = self.engine.commit(&candidate);
+            self.refresh();
+            if !committed.is_empty() {
+                // 尽量零退格增量补全（如 comp → company 仅补发 "any"）；大小写或纠错变化时仅替换不同尾段
+                let common_bytes: usize = typed
+                    .chars()
+                    .zip(committed.chars())
+                    .take_while(|(a, b)| a == b)
+                    .map(|(a, _)| a.len_utf8())
+                    .sum();
+                let del_utf16 = typed[common_bytes..].encode_utf16().count();
+                if del_utf16 > 0 {
+                    commands.push(ShellCommand::DeleteBackward(del_utf16 as u32));
+                }
+                let tail = &committed[common_bytes..];
+                if !tail.is_empty() {
+                    commands.push(ShellCommand::CommitText(tail.to_owned()));
+                }
+            }
+            return commands;
+        }
         let committed = self.engine.commit(&candidate);
         self.refresh();
         if !self.offer_contact_details(&committed) {
@@ -340,6 +368,13 @@ impl InputSession {
         if !self.is_composing() {
             return None;
         }
+        if !self.english_live_prefix.is_empty() {
+            // 英文直出态下已实时上屏，落定时只需清空候选，绝不重复提交
+            self.english_live_prefix.clear();
+            self.engine.clear();
+            self.refresh();
+            return None;
+        }
         let committed = if self.typing_strokes() {
             self.commit_every_segment()
         } else if self.active_mode == KeyboardMode::Zhuyin && self.chinese_mode() {
@@ -360,8 +395,14 @@ impl InputSession {
         (!committed.is_empty()).then_some(ShellCommand::CommitText(committed))
     }
 
-    /// 回车键：组句中收尾上屏（日语平假名 / 注音与笔画首候选 / 其余原始字母）；非组句发送换行。
+    /// 回车键：英文直出补全态自动取消候选并直接回车；其余组句收尾上屏；非组句发送换行。
     pub fn return_key(&mut self) -> Option<ShellCommand> {
+        if !self.english_live_prefix.is_empty() {
+            self.english_live_prefix.clear();
+            self.engine.clear();
+            self.refresh();
+            return Some(ShellCommand::InsertNewline);
+        }
         if self.is_composing() {
             return self.settle();
         }

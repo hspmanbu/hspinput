@@ -56,8 +56,11 @@ pub struct InputSession {
     /// 引擎这次给的全部候选；界面只画其中一批，按界面下标取要走 `shown_candidate`。
     raw_candidates: CandidateList,
 
-    /// 界面正在画第几批（每批 [`MAX_CANDIDATES`] 条），从 0 起。
-    batch: usize,
+    /// 界面当前累计展示上限（初始 [`MAX_CANDIDATES`] 条，滑动接近尾部时自动流式追加）。
+    shown_limit: usize,
+
+    /// 英文模式开启「英文键给候选」时已直接上屏、仍在追踪候选补全的字母前缀。
+    english_live_prefix: String,
 
     /// `raw_candidates` 开头有多少条已标过译文。
     annotated: usize,
@@ -224,7 +227,8 @@ impl InputSession {
             data_dir,
             user_dir,
             raw_candidates: CandidateList::default(),
-            batch: 0,
+            shown_limit: MAX_CANDIDATES,
+            english_live_prefix: String::new(),
             annotated: 0,
             display_candidates: Vec::new(),
             preedit: String::new(),
@@ -302,7 +306,12 @@ impl InputSession {
         self.cloud_inserted = None;
     }
 
-    /// 是否正在组句（拼音或日语罗马音缓冲非空）。
+    /// 是否正处于「英文实时直出 + 候选补全」状态（字母已直接上屏，候选栏仅用于点选补全）。
+    pub fn is_english_live(&self) -> bool {
+        !self.english_live_prefix.is_empty()
+    }
+
+    /// 是否正在组句（拼音、日语罗马音或英文实时补全缓冲非空）。
     pub fn is_composing(&self) -> bool {
         !self.engine.composition().is_empty()
             || self.kana.as_ref().is_some_and(|kana| !kana.is_empty())

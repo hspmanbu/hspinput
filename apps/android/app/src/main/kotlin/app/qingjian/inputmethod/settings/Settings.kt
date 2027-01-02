@@ -262,6 +262,32 @@ data class Settings(
             return prefs.getBoolean(KEY_ZERO_INITIAL_ABBREVIATION, true)
         }
 
+        /** 一次性迁移标记：为老版本升级用户默认开启「中文排在英文词前面」与「退格左拖删词」。 */
+        private const val KEY_MIGRATED_CHINESE_FIRST = "migrated_chinese_first_v1"
+        private const val KEY_MIGRATED_FLICK_DELETE_WORD = "migrated_flick_delete_word_v1"
+
+        private fun loadChineseFirst(prefs: SharedPreferences): Boolean {
+            if (!prefs.getBoolean(KEY_MIGRATED_CHINESE_FIRST, false)) {
+                prefs.edit()
+                    .putBoolean(KEY_CHINESE_FIRST, true)
+                    .putBoolean(KEY_MIGRATED_CHINESE_FIRST, true)
+                    .apply()
+                return true
+            }
+            return prefs.getBoolean(KEY_CHINESE_FIRST, true)
+        }
+
+        private fun loadFlickDeleteWord(prefs: SharedPreferences): Boolean {
+            if (!prefs.getBoolean(KEY_MIGRATED_FLICK_DELETE_WORD, false)) {
+                prefs.edit()
+                    .putBoolean(KEY_FLICK_DELETE_WORD, true)
+                    .putBoolean(KEY_MIGRATED_FLICK_DELETE_WORD, true)
+                    .apply()
+                return true
+            }
+            return prefs.getBoolean(KEY_FLICK_DELETE_WORD, true)
+        }
+
         fun preferences(context: Context): SharedPreferences =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -298,7 +324,7 @@ data class Settings(
                 longPressUpper = prefs.getBoolean(KEY_LONG_PRESS_UPPER, false),
                 flickClear = prefs.getBoolean(KEY_FLICK_CLEAR, true),
                 flickDeleteLine = prefs.getBoolean(KEY_FLICK_DELETE_LINE, false),
-                flickDeleteWord = prefs.getBoolean(KEY_FLICK_DELETE_WORD, false),
+                flickDeleteWord = loadFlickDeleteWord(prefs),
                 flickDeleteByCharChinese = prefs.getBoolean(KEY_FLICK_DELETE_BY_CHAR_CHINESE, false),
                 flickDeleteByCharEnglish = prefs.getBoolean(KEY_FLICK_DELETE_BY_CHAR_ENGLISH, false),
                 spaceCursor = prefs.getBoolean(KEY_SPACE_CURSOR, true),
@@ -330,7 +356,7 @@ data class Settings(
                         .coerceIn(1, SettingChoices.englishMaxLimit),
                     englishMinPosition = prefs.getInt(KEY_ENGLISH_MIN_POSITION, SettingChoices.defaultEnglishMinPosition)
                         .coerceIn(1, SettingChoices.englishMinPositionLimit),
-                    chineseFirst = prefs.getBoolean(KEY_CHINESE_FIRST, false),
+                    chineseFirst = loadChineseFirst(prefs),
                     learningLanguage = learningLanguage(context),
                     traditionalVariant = prefs.getString(KEY_TRADITIONAL_VARIANT, null) ?: SettingChoices.defaultTraditionalVariant,
                     learning = prefs.getBoolean(KEY_LEARNING, true),

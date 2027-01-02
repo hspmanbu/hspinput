@@ -43,11 +43,12 @@ internal fun QingjianInputMethodService.createRustInputView(
     }
     val dark = floating || effectiveSettings.appearance.dark(this)
     val palette = Palette.of(effectiveSettings.theme, dark)
+    val host = RustKeyboardHost(this)
     val view = RustKeyboardView(
         this,
         effectiveSettings,
         dark,
-        RustKeyboardHost(this),
+        host,
     )
     view.setWindowVisible(isInputViewShown)
     view.setReturnLabel(enterLabel)
@@ -136,6 +137,7 @@ internal fun QingjianInputMethodService.createRustInputView(
             left = effectiveSettings.bottomLeft,
             right = effectiveSettings.bottomRight,
             onBottomAction = this@createRustInputView::onBottomAction,
+            onMoveCursor = host::onMoveCursor,
         )
     }
     rustRoot = root

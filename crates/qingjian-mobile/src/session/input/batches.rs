@@ -1,5 +1,5 @@
-//! 候选分批：引擎给的候选整份留着，界面一次只画一批（[`MAX_CANDIDATES`] 条），展开网格里按批往后翻。
-//! 界面上的下标是这一批里的，取候选一律先经 [`InputSession::raw_index`] 换算。
+//! 候选流式续载：引擎给的候选整份留着，界面初始只画前 [`MAX_CANDIDATES`] 条，
+//! 顶部横滑或展开网格纵滑接近尾部时自动无缝续载下一批，不再需要手动点击「上一批 / 下一批」翻页。
 
 use qingjian_core::{Candidate, CandidateList};
 
@@ -7,54 +7,62 @@ use crate::session::CandidateBatch;
 use crate::session::input::{InputSession, MAX_CANDIDATES};
 
 impl InputSession {
-    /// 这一批第 `index` 个候选在整份候选里的下标。
+    /// 当前展示列表中第 `index` 个候选在整份候选里的下标（流式追加模式下始终一一对应）。
     pub(in crate::session::input) fn raw_index(&self, index: usize) -> usize {
-        self.batch * MAX_CANDIDATES + index
+        index
     }
 
-    /// 这一批第 `index` 个候选。
+    /// 第 `index` 个候选。
     pub(in crate::session::input) fn shown_candidate(&self, index: usize) -> Option<&Candidate> {
         self.raw_candidates.items.get(self.raw_index(index))
     }
 
-    /// 展开网格的分批位置；候选只有一批时为 `None`。
-    pub fn candidate_batch(&self) -> Option<CandidateBatch> {
-        let total = self.raw_candidates.items.len().div_ceil(MAX_CANDIDATES);
-        (total > 1).then_some(CandidateBatch {
-            index: self.batch,
-            total,
-        })
+    /// 是否还有尚未展示给界面的后续候选。
+    pub fn has_more_candidates(&self) -> bool {
+        self.shown_limit < self.raw_candidates.items.len()
     }
 
-    /// 展开网格换到上一批（`forward` 为假）或下一批。返回是否换了。
-    pub fn turn_candidate_batch(&mut self, forward: bool) -> bool {
-        let Some(batch) = self.candidate_batch() else {
+    /// 无缝续载下一批 [`MAX_CANDIDATES`] 条候选并按需补齐译文标注；已全部加载时返回 `false`。
+    pub fn load_more_candidates(&mut self) -> bool {
+        let total = self.raw_candidates.items.len();
+        if self.shown_limit >= total {
             return false;
-        };
-        let target = match forward {
-            true if batch.has_next() => batch.index + 1,
-            false if batch.has_previous() => batch.index - 1,
-            _ => return false,
-        };
-        self.show_batch(target);
+        }
+        let next = self.shown_limit.saturating_add(MAX_CANDIDATES).min(total);
+        self.show_up_to(next);
         true
     }
 
-    /// 回到第一批（收起候选网格时调用）。返回是否换了。
-    pub fn reset_candidate_batch(&mut self) -> bool {
-        let moved = self.batch > 0;
-        if moved {
-            self.show_batch(0);
-        }
-        moved
+    /// 展开网格不再展示底部分批翻页栏（改为无限顺滑续载）。
+    pub fn candidate_batch(&self) -> Option<CandidateBatch> {
+        None
     }
 
-    /// 画第 `batch` 批：没标过译文的先标上。
-    pub(in crate::session::input) fn show_batch(&mut self, batch: usize) {
-        self.batch = batch;
-        self.last_noted_indices.clear();
+    /// 兼容调用入口：向前即流式续载下一批。
+    pub fn turn_candidate_batch(&mut self, forward: bool) -> bool {
+        if forward {
+            self.load_more_candidates()
+        } else {
+            false
+        }
+    }
+
+    /// 收起候选网格时收缩展示窗口回首批 [`MAX_CANDIDATES`] 条，保持下次渲染轻量。
+    pub fn reset_candidate_batch(&mut self) -> bool {
+        if self.shown_limit > MAX_CANDIDATES {
+            self.show_up_to(MAX_CANDIDATES);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// 展示前 `limit` 条候选：对新露出的区间补标一次译文并重建展示列表。
+    pub(in crate::session::input) fn show_up_to(&mut self, limit: usize) {
         let items = &mut self.raw_candidates.items;
-        let end = items.len().min((batch + 1) * MAX_CANDIDATES);
+        let end = items.len().min(limit.max(MAX_CANDIDATES));
+        self.shown_limit = end;
+        self.last_noted_indices.clear();
         // 每条只标一次：再标会把已转成繁体的注释再转一遍
         if end > self.annotated {
             let rest = items.split_off(end);
@@ -78,7 +86,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_cloud_sentence_slot_belongs_to_the_first_batch_only() {
+    fn streaming_load_more_keeps_first_candidate_metadata_intact() {
         let lines: String = (0..130u32)
             .map(|i| {
                 let ch = char::from_u32(0x4E00 + i).unwrap();
@@ -91,7 +99,8 @@ mod tests {
         session.sentence_at = Some(1);
         let cloud = Some(("删除", "不再推荐"));
         assert_eq!(session.candidate_action_label(1), cloud);
-        assert!(session.turn_candidate_batch(true));
-        assert_ne!(session.candidate_action_label(1), cloud);
+        assert!(session.load_more_candidates());
+        assert_eq!(session.candidate_action_label(1), cloud);
+        assert_eq!(session.candidates().len(), 120);
     }
 }

@@ -188,6 +188,27 @@ impl MobileKeyboard {
         }
     }
 
+    /// 展开候选网格向下滚动接近当前底部时，自动无缝追加下一批候选并更新最大可滚距离。
+    pub(crate) fn maybe_load_more_grid_candidates(&mut self) -> bool {
+        let ActivePanel::CandidateGrid {
+            scroll_y,
+            max_scroll_y,
+        } = self.panel
+        else {
+            return false;
+        };
+        let threshold = 180.0 * self.layout.scale;
+        if self.session.has_more_candidates()
+            && max_scroll_y - scroll_y <= threshold
+            && self.session.load_more_candidates()
+        {
+            self.candidates_dirty = true;
+            self.refresh_panel_data();
+            return true;
+        }
+        false
+    }
+
     pub(in crate::keyboard) fn panel_next_tick_ms(&self, now_ms: u64) -> Option<u64> {
         let mut earliest: Option<u64> = None;
         if let Some(rep) = &self.panel_repeat
